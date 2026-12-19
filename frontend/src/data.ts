@@ -57,7 +57,7 @@ export async function api(path: string, data?: unknown, method?: string) {
     body: wav ? data : JSON.stringify(data),
   })
   if (!r.ok) throw Error((await r.json().catch(() => null))?.error ?? 'İşlem başarısız.')
-  return path === 'speech' ? r.blob() : r.json()
+  return path.startsWith('speech') ? r.blob() : r.json()
 }
 export function useLive() {
   const [state, set] = useState<State>()

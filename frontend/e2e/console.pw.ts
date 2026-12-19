@@ -73,6 +73,7 @@ test.describe('synthetic audio', () => {
     await page.goto('/')
     await page.getByTitle('Ayarlar').click()
     await page.getByLabel('API anahtarı').fill('sk-or-TESTEXAMPLEONLY12345')
+    await page.getByLabel('Ses kaynağı').selectOption('cloud')
     await page.getByText('Kaydet', { exact: true }).click()
     await expect(page.locator('.provider')).toContainText('openrouter/free')
     page.on('dialog', (d) => d.accept())

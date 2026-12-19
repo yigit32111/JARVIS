@@ -44,7 +44,11 @@ function App() {
   const [date, tick] = useState(new Date())
   const [prefs, setPrefs] = useState<Prefs>(
     () =>
-      JSON.parse(localStorage.getItem('voice') || 'null') || { lang: 'tr', voice: 'Charon', auto: false },
+      JSON.parse(localStorage.getItem('voice') || 'null') || {
+        lang: 'tr',
+        voice: 'Charon',
+        auto: false,
+      },
   )
   const fail = (e: unknown) => notify(e instanceof Error ? e.message : 'İşlem tamamlanamadı.')
   const chat = useRef<HTMLDivElement>(null),
@@ -98,7 +102,7 @@ function App() {
     if (chat.current) chat.current.scrollTop = chat.current.scrollHeight
     const done = jobs.filter((j) => j.status === 'done')
     const fresh = done.find((j) => !seen.current?.has(j.id))
-    if (seen.current && fresh && prefs.auto && voice.mode === 'idle')
+    if (seen.current && fresh && prefs.auto && voice.mode === 'idle' && state.tools.includes('voice'))
       void voice.speak(fresh.outputs.at(-1) ?? '', !!prefs.cloud && state.configured)
     seen.current = new Set(done.map((j) => j.id))
   }, [signature])
@@ -298,10 +302,13 @@ function App() {
                   {j.status === 'cancelled' && <small>İptal edildi</small>}
                   {j.status === 'done' && available && (
                     <button
-                      title="OpenRouter ile seslendir"
+                      disabled={!enabled}
+                      title={prefs.cloud ? 'OpenRouter ile seslendir' : 'Cihaz sesiyle oku'}
                       className="read"
                       onClick={() =>
-                        state?.configured ? void voice.speak(j.outputs.at(-1)!, true) : open('settings')
+                        prefs.cloud && !state?.configured
+                          ? open('settings')
+                          : void voice.speak(j.outputs.at(-1)!, !!prefs.cloud)
                       }
                     >
                       <Volume2 />
@@ -375,6 +382,15 @@ function App() {
       {panel && state && (
         <Panels
           {...{ panel, state, prefs, send, fail, error }}
+          preview={(p) =>
+            void voice.speak(
+              p.lang === 'tr' ? 'Merhaba, ben Jarvis.' : 'Hello, I am Jarvis.',
+              !!p.cloud,
+              p,
+            )
+          }
+          stopAudio={voice.stop}
+          audioBusy={mode !== 'idle'}
           save={saveVoice}
           fill={(s) => {
             fill(s)

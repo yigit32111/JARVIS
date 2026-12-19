@@ -94,56 +94,92 @@ export function useVoice(
       void ctx.close()
     }
   }
-  async function speak(text: string, remote: boolean) {
+  async function speak(text: string, remote: boolean, opts: Prefs = p) {
     if (!enabled) return
     stop()
     const id = generation.current
-    try {
-      if (!remote) {
-        if (!window.speechSynthesis) throw Error('Tarayıcı seslendirmesi desteklenmiyor.')
-        const utter = new SpeechSynthesisUtterance(text)
-        utter.lang = p.lang === 'tr' ? 'tr-TR' : 'en-US'
-        utter.onend = () => {
-          if (id === generation.current) stop()
-        }
-        utter.onerror = () => {
-          if (id === generation.current) {
-            stop()
-            fail(Error('Tarayıcı seslendirmesi kullanılamıyor.'))
-          }
-        }
-        change('speaking')
-        speechSynthesis.speak(utter)
-        return
-      }
-      if (
-        !confirm(
-          'Yanıtın ilk 1200 karakteri seslendirme için OpenRouter’a gönderilecek. Bir ücretli çağrıyı onaylıyor musun?',
-        )
+    const content = text
+      .replace(/[*_#`]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 1200)
+    if (!content) {
+      fail(Error('Okunacak metin yok.'))
+      return
+    }
+    if (
+      remote &&
+      !confirm(
+        'Yanıtın ilk 1200 karakteri seslendirme için OpenRouter’a gönderilecek. Bir ücretli çağrıyı onaylıyor musun?',
       )
-        return
-      change('loading')
+    )
+      return
+    change('loading')
+    try {
       const ctx = new AudioContext()
       release.current = () => void ctx.close()
-      const blob = await api('speech', { text: text.slice(0, 1200), voice: p.voice, approved: true })
+      const unlock = ctx.resume()
+      const blob: Blob = remote
+        ? await api('speech', { text: content, voice: opts.voice, approved: true })
+        : await api('speech/windows', { text: content, lang: opts.lang })
       if (id !== generation.current) return
-      const audio = new Audio(URL.createObjectURL(blob)),
-        src = ctx.createMediaElementSource(audio)
+      const decoded = await ctx.decodeAudioData(await blob.arrayBuffer())
+      if (id !== generation.current) return
+      await Promise.race([
+        unlock,
+        new Promise((_, reject) => setTimeout(() => reject(Error('Ses için sayfaya tıkla.')), 2500)),
+      ])
+      if (id !== generation.current) return
+      const src = ctx.createBufferSource()
+      src.buffer = decoded
       src.connect(ctx.destination)
       const close = meter(ctx, src)
       release.current = () => {
-        audio.pause()
-        URL.revokeObjectURL(audio.src)
+        src.onended = null
+        src.stop()
+        src.disconnect()
         close()
       }
-      audio.onended = stop
-      change('speaking')
-      await audio.play()
-    } catch (e) {
-      if (id === generation.current) {
-        stop()
-        fail(e)
+      src.onended = () => {
+        if (id === generation.current) stop()
       }
+      src.start()
+      change('speaking')
+    } catch (e) {
+      if (id !== generation.current) return
+      stop()
+      if (remote) {
+        fail(
+          Error(
+            (e instanceof Error ? e.message : 'Ses oynatılamadı.') +
+              ' Cihaz sesi için Ayarlar → Ses kaynağı bölümünü kullanabilirsin.',
+          ),
+        )
+        return
+      }
+      // A browser fallback must not send the user's text to another provider.
+      const local = window.speechSynthesis
+        ?.getVoices()
+        .find((v) => v.localService && v.lang.toLowerCase().startsWith(opts.lang))
+      if (!local) {
+        fail(e)
+        return
+      }
+      const utter = new SpeechSynthesisUtterance(content)
+      utter.voice = local
+      utter.lang = local.lang
+      const token = generation.current
+      utter.onend = () => {
+        if (token === generation.current) stop()
+      }
+      utter.onerror = () => {
+        if (token === generation.current) {
+          stop()
+          fail(e)
+        }
+      }
+      change('speaking')
+      window.speechSynthesis.speak(utter)
     }
   }
   async function mic() {
@@ -171,6 +207,7 @@ export function useVoice(
       }
       release.current = end
       const ctx = new AudioContext({ sampleRate: 16000 })
+      await ctx.resume()
       release.current = () => {
         end()
         void ctx.close()

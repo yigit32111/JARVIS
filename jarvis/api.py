@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .audio import windows_speech
 from .config import ROOT, Settings
 from .engine import Engine
 from .memory import Memory
@@ -36,6 +37,11 @@ class Preferences(BaseModel):
     key: str | None = Field(default=None, max_length=500)
     model: str = Field(pattern=r"^[a-zA-Z0-9._-]+/[a-zA-Z0-9.:_-]+$", max_length=120)
     context: bool = False
+
+
+class LocalSpeech(BaseModel):
+    text: str = Field(min_length=1, max_length=1200)
+    lang: Literal["tr", "en"]
 
 
 class Speech(BaseModel):
@@ -231,10 +237,22 @@ def create_app(cfg=None):
             allowed(cfg, name)
         return await memory.semantic(p.text, router)
 
+    @app.post("/api/speech/windows")
+    async def windows(p: LocalSpeech):
+        allowed(cfg, "voice")
+        if store.stopped:
+            raise ValueError("Acil durdurma etkin.")
+        try:
+            data = await windows_speech(p.text, p.lang)
+        except (RuntimeError, OSError):
+            return fail("Windows ses motoruna erişilemedi.", 503)
+        return Response(data, media_type="audio/wav")
+
     @app.post("/api/speech")
     async def speech(p: Speech):
         allowed(cfg, "voice")
-        return Response(await router.speak(p.text, p.voice), media_type="audio/mpeg")
+        audio, mime = await router.speak(p.text, p.voice)
+        return Response(audio, media_type=mime)
 
     @app.post("/api/transcribe")
     async def transcribe(request: Request, lang: Literal["tr", "en"], approved: Literal["yes"]):

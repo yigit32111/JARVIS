@@ -65,8 +65,11 @@ type Props = Actions & {
   save: (p: Prefs) => void
   send: (text: string, due: number, repeat: number) => Promise<void>
   fill: (s: string) => void
+  preview: (p: Prefs) => void
+  stopAudio: () => void
+  audioBusy: boolean
 }
-function Settings({ state, prefs, save, fail, close }: Props) {
+function Settings({ state, prefs, save, fail, close, preview, audioBusy, stopAudio }: Props) {
   const [key, setKey] = useState(''),
     [model, setModel] = useState(state.model),
     [p, set] = useState(prefs),
@@ -139,7 +142,7 @@ function Settings({ state, prefs, save, fail, close }: Props) {
       <h3>Sesli iletişim</h3>
       <div className="pair">
         <label>
-          Tanıma dili
+          Konuşma dili
           <select value={p.lang} onChange={(e) => set({ ...p, lang: e.target.value as Prefs['lang'] })}>
             <option value="tr">Türkçe</option>
             <option value="en">English</option>
@@ -147,7 +150,11 @@ function Settings({ state, prefs, save, fail, close }: Props) {
         </label>
         <label>
           OpenRouter sesi
-          <select value={p.voice} onChange={(e) => set({ ...p, voice: e.target.value })}>
+          <select
+            disabled={!p.cloud}
+            value={p.voice}
+            onChange={(e) => set({ ...p, voice: e.target.value })}
+          >
             {['Charon', 'Kore', 'Puck', 'Zephyr', 'Leda', 'Orus'].map((x) => (
               <option key={x}>{x}</option>
             ))}
@@ -163,18 +170,23 @@ function Settings({ state, prefs, save, fail, close }: Props) {
         Yanıtları otomatik seslendir
       </label>
       <label>
-        Otomatik ses kaynağı
+        Ses kaynağı
         <select
           value={p.cloud ? 'cloud' : 'browser'}
           onChange={(e) => set({ ...p, cloud: e.target.value === 'cloud' })}
         >
-          <option value="browser">Tarayıcı</option>
+          <option value="browser">Cihaz sesi · ücretsiz</option>
           <option value="cloud">OpenRouter · her yanıtta onayla</option>
         </select>
       </label>
+      {state.tools.includes('voice') && (
+        <button type="button" className="primary" onClick={() => (audioBusy ? stopAudio() : preview(p))}>
+          {audioBusy ? 'Sesi durdur' : 'Sesi dene'}
+        </button>
+      )}
       <p>
-        Yanıttaki hoparlör OpenRouter sesini kullanır. Mikrofon ve bulut seslendirme her kullanımda onay
-        ister.
+        Seslendir düğmesi ve otomatik okuma bu kaynağı kullanır. Windows cihaz sesi için API anahtarı
+        gerekmez. OpenRouter her kullanımda onay ister.
       </p>
       <details>
         <summary>Açık araçlar</summary>

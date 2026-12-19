@@ -33,3 +33,9 @@ typing-inspection==0.4.5
 uvicorn==0.58.0
 watchfiles==1.3.0
 websockets==17.4
+winrt-runtime==4.2.1
+winrt-windows-foundation==4!10.0.28000.3231
+winrt-windows-foundation-collections==4!10.0.28000.3231
+winrt-windows-media==4!10.0.28000.3231
+winrt-windows-media-speechsynthesis==4!10.0.28000.3231
+winrt-windows-storage-streams==4!10.0.28000.3231

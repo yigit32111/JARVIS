@@ -53,14 +53,15 @@ def test_voice(client, monkeypatch):
     async def post(self, path, body, paid):
         assert paid
         if path == "audio/speech":
-            assert body["response_format"] == "mp3"
-            return b"ID3"
+            assert body["response_format"] == "pcm"
+            return b"RIFF", "audio/wav"
         assert body["input_audio"]["format"] == "wav" and body["language"] == "tr"
         return {"text": "Merhaba"}
 
     monkeypatch.setattr(Router, "post", post)
     assert client.post("/api/speech", json={"text": "ok"}).status_code == 422
-    assert client.post("/api/speech", json={"text": "ok", "approved": True}).content == b"ID3"
+    response = client.post("/api/speech", json={"text": "ok", "approved": True})
+    assert response.content == b"RIFF" and response.headers["content-type"] == "audio/wav"
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wav:
         wav.setparams((1, 2, 16000, 0, "NONE", ""))

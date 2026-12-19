@@ -8,6 +8,7 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from .audio import speech_audio
 from .store import check_text
 
 
@@ -96,22 +97,28 @@ class Router:
                 headers={"Authorization": "Bearer " + self.key, "X-Title": "JARVIS"},
             )
             errors = {
+                400: "İstek biçimi veya seçilen ses desteklenmiyor.",
+                403: "Model ya da sağlayıcı erişimi engellendi.",
+                503: "Model şu anda kullanılabilir değil.",
                 401: "Anahtar geçersiz.",
                 402: "Bakiye yetersiz.",
                 429: "İstek sınırı aşıldı.",
                 404: "Uyumlu model bulunamadı.",
             }
             if not response.is_success:
+                self.store.log(0, path + ".http." + str(response.status_code))
                 raise ValueError(
                     "OpenRouter • "
                     + errors.get(response.status_code, "HTTP " + str(response.status_code))
                 )
             if path == "audio/speech":
-                if not response.content or not response.headers.get("content-type", "").startswith(
-                    ("audio/", "application/octet-stream")
-                ):
-                    raise ValueError("Ses yanıtı geçersiz.")
-                return response.content
+                audio = speech_audio(
+                    response.content,
+                    response.headers.get("content-type", ""),
+                    body["response_format"],
+                )
+                self.store.log(0, "audio/speech.ok")
+                return audio
             return response.json()
 
     def context(self):
@@ -175,7 +182,7 @@ class Router:
                 "model": self.cfg.speech,
                 "input": check_text(text),
                 "voice": voice,
-                "response_format": "mp3",
+                "response_format": "pcm" if self.cfg.speech.startswith("google/") else "mp3",
             },
             paid=True,
         )
