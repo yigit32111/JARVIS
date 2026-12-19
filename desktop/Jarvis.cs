@@ -1,0 +1,189 @@
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+internal sealed class Jarvis : Form
+{
+    readonly string root = AppDomain.CurrentDomain.BaseDirectory;
+    readonly string profile;
+    readonly WebView2 view = new WebView2();
+    readonly Label message = new Label();
+    readonly bool smoke;
+    readonly NotifyIcon tray;
+    Process service;
+    bool closing;
+    FormWindowState oldState;
+    FormBorderStyle oldStyle;
+    string origin;
+
+    Jarvis(bool testing)
+    {
+        smoke = testing;
+        profile = smoke ? Path.Combine(Path.GetTempPath(), "JarvisTest-" + Guid.NewGuid().ToString("N"))
+                        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Jarvis", "Profile");
+        Directory.CreateDirectory(profile);
+        Text = "JARVIS";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        BackColor = Color.FromArgb(3, 9, 18);
+        MinimumSize = new Size(860, 680);
+        Size = new Size(1360, 880);
+        StartPosition = FormStartPosition.CenterScreen;
+        if (smoke) { ShowInTaskbar = false; Opacity = 0; }
+        message.Dock = DockStyle.Fill;
+        message.TextAlign = ContentAlignment.MiddleCenter;
+        message.ForeColor = Color.FromArgb(96, 234, 255);
+        message.Font = new Font("Segoe UI", 16);
+        message.Text = "J.A.R.V.I.S    /    Başlatılıyor…";
+        view.Dock = DockStyle.Fill;
+        view.DefaultBackgroundColor = BackColor;
+        Controls.Add(view);
+        Controls.Add(message);
+        message.BringToFront();
+        tray = new NotifyIcon { Icon = Icon, Text = "JARVIS", Visible = !smoke };
+        tray.ContextMenuStrip = new ContextMenuStrip();
+        tray.ContextMenuStrip.Items.Add("JARVIS'i göster", null, (s,e) => Restore());
+        tray.ContextMenuStrip.Items.Add("Çıkış", null, (s,e) => Close());
+        tray.DoubleClick += (s,e) => Restore();
+        Resize += (s,e) => { if (WindowState == FormWindowState.Minimized && !smoke) Hide(); };
+        Shown += async (s,e) => {
+            try { await StartAsync(); }
+            catch (Exception ex) { Failure(ex.Message); }
+        };
+    }
+
+    void Restore()
+    {
+        Show();
+        WindowState = FormWindowState.Normal;
+        Activate();
+    }
+
+    void Failure(string text)
+    {
+        if (closing || IsDisposed) return;
+        Environment.ExitCode = 1;
+        if (smoke) Console.Error.WriteLine(text);
+        else MessageBox.Show(this, text, "JARVIS", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        Close();
+    }
+
+    async Task StartAsync()
+    {
+        var start = new ProcessStartInfo(Path.Combine(root, "python", "python.exe"), "-I -B -X utf8 host.py") {
+            WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
+        };
+        start.EnvironmentVariables["JARVIS_PROFILE"] = profile;
+        start.EnvironmentVariables["JARVIS_SMOKE"] = smoke ? "1" : "0";
+        service = new Process { StartInfo = start };
+        service.Start();
+        service.ErrorDataReceived += (s,e) => { if (smoke && e.Data != null) Console.Error.WriteLine(e.Data); };
+        service.BeginErrorReadLine();
+        var handshake = service.StandardOutput.ReadLineAsync();
+        if (await Task.WhenAny(handshake, Task.Delay(25000)) != handshake)
+            throw new Exception("JARVIS servisi zamanında başlayamadı.");
+        var pair = ((await handshake) ?? "").Split(' ');
+        int port;
+        if (pair.Length != 2 || !Int32.TryParse(pair[0], out port) || pair[1].Length != 64)
+            throw new Exception("JARVIS servisi açılamadı. 18765 portunu ve profil klasörünü kontrol edin.");
+        origin = "http://127.0.0.1:" + port + "/";
+        service.Exited += (s,e) => {
+            if (!closing && IsHandleCreated) BeginInvoke(new Action(() => Failure("JARVIS servisi kapandı.")));
+        };
+        service.EnableRaisingEvents = true;
+        var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(profile, "WebView"));
+        await view.EnsureCoreWebView2Async(env);
+        var core = view.CoreWebView2;
+        core.Settings.AreDevToolsEnabled = false;
+        core.Settings.AreDefaultContextMenusEnabled = false;
+        core.Settings.IsPasswordAutosaveEnabled = false;
+        core.Settings.IsGeneralAutofillEnabled = false;
+        core.Settings.IsStatusBarEnabled = false;
+        var cookie = core.CookieManager.CreateCookie("jarvis_session", pair[1], "127.0.0.1", "/");
+        cookie.IsHttpOnly = true;
+        cookie.SameSite = CoreWebView2CookieSameSiteKind.Strict;
+        core.CookieManager.AddOrUpdateCookie(cookie);
+        core.NavigationStarting += (s,e) => { e.Cancel = !e.Uri.StartsWith(origin, StringComparison.Ordinal); };
+        core.NewWindowRequested += (s,e) => { e.Handled = true; };
+        core.PermissionRequested += (s,e) => {
+            if (!e.Uri.StartsWith(origin, StringComparison.Ordinal) ||
+                e.PermissionKind != CoreWebView2PermissionKind.Microphone)
+                e.State = CoreWebView2PermissionState.Deny;
+        };
+        core.ContainsFullScreenElementChanged += (s,e) => {
+            if (core.ContainsFullScreenElement) {
+                oldStyle = FormBorderStyle; oldState = WindowState;
+                FormBorderStyle = FormBorderStyle.None;
+                WindowState = FormWindowState.Maximized;
+            } else { FormBorderStyle = oldStyle; WindowState = oldState; }
+        };
+        core.NavigationCompleted += (s,e) => {
+            if (!e.IsSuccess) { Failure("Panel yüklenemedi: " + e.WebErrorStatus); return; }
+            message.Visible = false;
+            view.Focus();
+        };
+        core.Navigate(origin);
+        if (smoke) await SmokeTest(core);
+    }
+
+    async Task SmokeTest(CoreWebView2 core)
+    {
+        for (int i = 0; i < 100; i++) {
+            await Task.Delay(150);
+            var ready = await core.ExecuteScriptAsync("!!(document.querySelector('.connection:not(.offline)') && document.querySelector('canvas.core') && document.querySelector('.compose'))");
+            if (ready != "true") continue;
+            await core.ExecuteScriptAsync("document.querySelector('.suggestions button').click()");
+            for (int j=0; j<50; j++) {
+                await Task.Delay(150);
+                if (await core.ExecuteScriptAsync("!!document.querySelector('.turn .bubble')?.textContent.includes('CPU')") == "true") {
+                    Environment.ExitCode = 0;
+                    Close();
+                    return;
+                }
+            }
+            break;
+        }
+        Failure("WebView2 test failed");
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        closing = true;
+        tray.Visible = false;
+        tray.Dispose();
+        view.Dispose();
+        if (service != null) {
+            try {
+                if (!service.HasExited) {
+                    service.StandardInput.Close();
+                    if (!service.WaitForExit(6500)) service.Kill();
+                }
+            } catch (InvalidOperationException) {}
+            service.Dispose();
+        }
+        base.OnFormClosing(e);
+    }
+
+    [STAThread]
+    static void Main(string[] args)
+    {
+        bool testing = Array.IndexOf(args, "--smoke-test") >= 0;
+        if (testing) Environment.ExitCode = 1;
+        bool created;
+        using (var mutex = new Mutex(true, testing ? null : @"Local\JARVIS.Desktop.v1", out created)) {
+            if (!created) {
+                MessageBox.Show("JARVIS zaten çalışıyor. Bildirim alanındaki simgeye çift tıklayın.", "JARVIS");
+                return;
+            }
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.Run(new Jarvis(testing));
+        }
+    }
+}

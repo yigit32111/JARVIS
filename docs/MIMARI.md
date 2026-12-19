@@ -20,7 +20,9 @@ Tek kullanıcılı uygulamada bir Uvicorn işlemi ve tek kuyruk tüketicisi çal
 
 ## Sağlayıcı
 
-OpenRouter [yapılandırılmış yanıt](https://openrouter.ai/docs/guides/features/structured-outputs), [ses API’leri](https://openrouter.ai/blog/announcements/announcing-audio-apis/) ve [Whisper](https://openrouter.ai/blog/tutorials/transcription-on-openrouter/) arayüzlerini kullanır. Kaydedilen ses 16 kHz tek kanallı WAV, yanıt MP3’tür. Ses dosyaları kalıcı olarak saklanmaz. Transkript gönderilen görev metni olarak saklanır. Başarısız ücretli çağrılar da güvenli tarafta kalmak için günlük sayacı tüketir.
+OpenRouter [yapılandırılmış yanıt](https://openrouter.ai/docs/guides/features/structured-outputs), [ses API’leri](https://openrouter.ai/blog/announcements/announcing-audio-apis/) ve [Whisper](https://openrouter.ai/blog/tutorials/transcription-on-openrouter/) arayüzlerini kullanır. Kaydedilen ses 16 kHz tek kanallı WAV, Gemini TTS yanıtı PCM olarak istenir ve WAV kapsayıcısına yazılır. MP3 döndüren modeller de desteklenir. Cihaz sesi Windows’un yüklü seslerini kullanır. Tarayıcıdaki yedek yol yalnızca yerel sesleri seçer. Ses dosyaları kalıcı olarak saklanmaz. Transkript gönderilen görev metni olarak saklanır. Başarısız ücretli çağrılar da güvenli tarafta kalmak için günlük sayacı tüketir.
+
+Windows uygulamasının [özel oturumu ve dağıtım işlemi](MASAUSTU.md) web sunucusundan ayrıdır.
 
 ## Kaynak düzeni
 

@@ -59,6 +59,23 @@ test('conversation, approval and stop', async ({ page }) => {
 test.use({
   launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
 })
+test('Windows voice preview plays and completes without a paid request', async ({ page }) => {
+  test.skip(process.env.JARVIS_TEST_WINDOWS_TTS !== '1', 'Requires a Turkish voice installed in Windows')
+  let cloud = false
+  await page.route('**/api/speech', async (route) => {
+    cloud = true
+    await route.abort()
+  })
+  await page.goto('/')
+  await page.getByTitle('Ayarlar').click()
+  await page.getByLabel('Ses kaynağı').selectOption('browser')
+  const response = page.waitForResponse((r) => r.url().endsWith('/api/speech/windows'))
+  await page.getByText('Sesi dene', { exact: true }).click()
+  expect((await response).headers()['content-type']).toContain('audio/wav')
+  await expect(page.locator('.status')).toHaveText('Konuşuyorum')
+  await expect(page.locator('.status')).toHaveText('Komut bekliyor')
+  expect(cloud).toBe(false)
+})
 test.describe('synthetic audio', () => {
   test('capture, transcribe, play and interrupt with F4', async ({ page }) => {
     let wav: Buffer | undefined

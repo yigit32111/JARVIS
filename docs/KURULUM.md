@@ -1,5 +1,7 @@
 # Kurulum
 
+Hazır kurulum dosyası ve masaüstü adımları için [Windows uygulaması](MASAUSTU.md) kılavuzuna bak.
+
 ## Windows
 
 Python 3.12 ve Node.js 22.12+ ile JARVIS dizininde çalıştır. Test edilen ortam Python 3.12.10, Node 24 ve Edge.
