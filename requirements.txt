@@ -4,3 +4,5 @@ psutil>=6,<9
 httpx>=0.28,<1
 defusedxml==0.7.1
 cryptography>=44
+python-dotenv>=1
+Pillow>=11
