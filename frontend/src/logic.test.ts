@@ -1,0 +1,25 @@
+import { describe, it, expect } from 'vitest'
+import { encode, wakePhrase } from './sound'
+import { active, type Job } from './data'
+import { trace } from './Telemetry'
+describe('Voice', () => {
+  it('requires a wake word', () => {
+    expect(wakePhrase('Hey Jarvis, saat kaç?')).toBe('saat kaç?')
+    expect(wakePhrase('Jarvis')).toBe('')
+    expect(wakePhrase('Merhaba')).toBeUndefined()
+  })
+  it('encodes mono WAV', async () => {
+    const data = new DataView(await encode([new Float32Array([0, 0.5, -1])]).arrayBuffer())
+    expect(data.getUint32(24, true)).toBe(16000)
+    expect(data.getUint32(40, true)).toBe(6)
+    expect(data.getInt16(48, true)).toBe(-32767)
+  })
+})
+it('maps telemetry values without seeded measurements', () => {
+  expect(trace([0, 100])).toBe('0,41 210,3')
+  expect(trace([0])).not.toContain('NaN')
+})
+it('keeps approvals visible', () => {
+  expect(active({ status: 'approval' } as Job)).toBe(true)
+  expect(active({ status: 'done' } as Job)).toBe(false)
+})

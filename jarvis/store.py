@@ -3,9 +3,7 @@ import re
 import sqlite3
 import time
 
-from cryptography.fernet import Fernet
-
-from .config import env
+from .vault import cipher
 
 ACTIVE = ("queued", "running", "approval", "paused")
 SECRET = re.compile(
@@ -24,15 +22,7 @@ class Store:
 
     def __init__(self, cfg):
         cfg.workspace.mkdir(exist_ok=True, parents=True)
-        path = cfg.home / "vault.key"
-        key = env("VAULT_KEY")
-        if not key:
-            if not path.exists():
-                with path.open("xb") as out:
-                    out.write(Fernet.generate_key())
-                path.chmod(0o600)
-            key = path.read_bytes()
-        self.box = Fernet(key)
+        self.box = cipher(cfg.home)
         self.db = sqlite3.connect(cfg.home / "jarvis.db", isolation_level=None)
         self.db.executescript("""
         PRAGMA journal_mode=WAL;
@@ -44,7 +34,7 @@ class Store:
         """)
         self.db.execute("CREATE TABLE IF NOT EXISTS vault(name TEXT PRIMARY KEY, body BLOB)")
         # Fail closed when a different vault key is supplied.
-        for table in ("jobs", "memories"):
+        for table in ("jobs", "memories", "vault"):
             row = self.db.execute(f"SELECT body FROM {table} LIMIT 1").fetchone()
             if row:
                 self.unpack(row[0])

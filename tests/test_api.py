@@ -93,5 +93,5 @@ def test_router(tmp_path, monkeypatch):
     )
     assert asyncio.run(router.chat("paid/model", "selam", True)).answer == "Merhaba"
     with pytest.raises(ValueError, match="Günlük"):
-        asyncio.run(router.speak("hi", "onyx"))
+        asyncio.run(router.speak("hi", "Charon"))
     store.db.close()

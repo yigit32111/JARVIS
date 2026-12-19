@@ -40,7 +40,7 @@ class Preferences(BaseModel):
 
 class Speech(BaseModel):
     text: str = Field(min_length=1, max_length=1200)
-    voice: Literal["alloy", "onyx", "nova", "echo", "shimmer", "ash"] = "onyx"
+    voice: Literal["Kore", "Charon", "Puck", "Zephyr", "Leda", "Orus"] = "Charon"
     approved: Literal[True]
 
 
@@ -164,6 +164,11 @@ def create_app(cfg=None):
                     pass
         except WebSocketDisconnect:
             pass
+
+    @app.post("/api/verify")
+    async def verify():
+        allowed(cfg, "cloud")
+        return await router.verify()
 
     @app.post("/api/settings")
     async def settings(p: Preferences):

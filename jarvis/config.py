@@ -22,7 +22,7 @@ class Settings:
     )
     vision: str = field(default_factory=lambda: env("VISION_MODEL", "openrouter/free"))
     speech: str = field(
-        default_factory=lambda: env("TTS_MODEL", "openai/gpt-4o-mini-tts-2025-12-15")
+        default_factory=lambda: env("TTS_MODEL", "google/gemini-3.8-flash-lite-tts")
     )
     whisper: str = field(default_factory=lambda: env("STT_MODEL", "openai/whisper-1"))
     key: str = field(
@@ -33,7 +33,7 @@ class Settings:
         default_factory=lambda: frozenset(
             env(
                 "TOOLS",
-                "system,clock,files,read,write,memory,recall,cloud,voice,report,terminal,app,browser,news,github,reminder",
+                "system,clock,files,read,write,memory,recall,cloud,voice,report,python,terminal,app,browser,news,github,reminder",
             ).split(",")
         )
     )

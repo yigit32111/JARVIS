@@ -58,6 +58,22 @@ class Router:
         row = self.store.db.execute("SELECT value FROM flags WHERE name=?", (key,)).fetchone()
         return row[0] if row else 0
 
+    async def verify(self):
+        if not self.key:
+            raise ValueError("Önce anahtarı kaydedin.")
+        if self.store.stopped:
+            raise ValueError("Acil durdurma etkin.")
+        async with httpx.AsyncClient(
+            timeout=12, trust_env=False, verify=ssl.create_default_context()
+        ) as client:
+            res = await client.get(
+                "https://openrouter.ai/api/v1/key", headers={"Authorization": "Bearer " + self.key}
+            )
+            if not res.is_success:
+                raise ValueError("OpenRouter anahtarı doğrulanamadı. HTTP " + str(res.status_code))
+            info = res.json()["data"]
+            return {"limit": info.get("limit"), "remaining": info.get("limit_remaining")}
+
     async def post(self, path, body, *, paid=False):
         if not self.key:
             raise ValueError("Ayarlar bölümünden OpenRouter API anahtarı ekleyin.")
