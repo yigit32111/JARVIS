@@ -1,24 +1,27 @@
-# JARVIS
+# JARVIS · Windows
 
-OpenRouter ile çalışan, Türkçe ve İngilizce kişisel asistan. Python 3.12 ve FastAPI görevleri yürütür. React ve TypeScript arayüzü sonuçları ve sistem ölçümlerini WebSocket üzerinden izler. V3 örneğinden küreyi, sağ sohbeti, Türkçe komut kalıplarını ve F4 kısayolunu aldık. Uygulama kendi kodunu kullanır. Ollama gerekmez.
+[Windows x64 Setup indir](https://github.com/yigit32111/JARVIS/releases/download/v0.3.0/JARVIS-Setup-0.3.0-x64.exe) · [Kurulum ve güncelleme](docs/MASAUSTU.md) · [Sürüm notları](docs/DURUM.md)
 
-## Windows uygulaması
+JARVIS Türkçe ve İngilizce çalışan bir Windows masaüstü asistanıdır. Görev planlar, sistem ölçümlerini gösterir, hafızayı yönetir ve izinli araçları çalıştırır. Arayüz ve Python çekirdeği kurulum paketine dahildir. Uygulama kendi penceresinde açılır ve ağ portu dinlemez.
 
-[Setup indir](https://github.com/yigit32111/JARVIS/releases/download/v0.2.0/JARVIS-Setup-0.2.0-x64.exe) · [Masaüstü kılavuzu](docs/MASAUSTU.md)
+## İlk açılış
 
-Ayrı pencere, bildirim alanı ve bağımsız profil kullanır. Windows x64 paketi Python ve arayüzü içerir. İlk açılışta **Ayarlar → Ses kaynağı → Cihaz sesi → Sesi dene** ile anahtarsız Türkçe okumayı kontrol edebilirsin.
+1. Setup dosyasını çalıştır. Başlat menüsünden **JARVIS**’i aç.
+2. **Ayarlar → Ses kaynağı → Cihaz sesi → Sesi dene** ile Türkçe okumayı kontrol et.
+3. Bulut sohbeti, Whisper veya OpenRouter seslendirmesi için [OpenRouter anahtarını](https://openrouter.ai/settings/keys) Ayarlar’dan kaydet. Anahtarı sohbete yazma.
 
-## Web sürümünü başlatma
-
-Windows’ta **Baslat.cmd** dosyasına çift tıkla. İlk kurulum Python 3.12 ve Node.js 22.12+ gerektirir. [Kontrol merkezinde](http://127.0.0.1:8765/) **Anahtar ekle** düğmesine bas. [OpenRouter anahtarını](https://openrouter.ai/settings/keys) gir ve kaydet. Ayarlar’ı yeniden açarak **Kayıtlı anahtarı doğrula** düğmesini kullanabilirsin. Anahtarını sohbete yazma.
-
-[Windows ve Docker kurulumu](docs/KURULUM.md) · [Mimari ve güvenlik](docs/MIMARI.md) · [Doğrulama ve eksikler](docs/DURUM.md)
+[Araç ayarları](docs/KURULUM.md) · [Mimari ve güvenlik](docs/MIMARI.md)
 
 ## İlk denemeler
 
 | İstek | Davranış |
 | --- | --- |
 | Sistem durumunu göster | Gerçek CPU, RAM, disk, pil ve varsa NVIDIA GPU verisini alır. |
+| Ayarları aç | Windows Ayarları’nı açar. Ses, ekran, Bluetooth ve Wi-Fi sayfalarını da isteyebilirsin. |
+| Çöp kutusunu temizle | Tüm sürücülerdeki Geri Dönüşüm Kutusu’nu kalıcı olarak boşaltmadan önce tek seferlik onay ister. |
+| Müzik aç | Spotify’daki etkin oturumu devam ettirmeyi dener. Kullanılamazsa [YouTube lo-fi yayınını](https://www.youtube.com/watch?v=jfKfPfyJRdk) açar. |
+| Spotify’dan müzik aç | Spotify’ı açmayı ve son parçayı oynatmayı dener. Oturum açıp bir parça seçmen gerekebilir. |
+| YouTube’dan müzik aç | Lo-fi yayınını tarayıcıda açar. Tarayıcı otomatik oynatmayı engellerse Oynat’a bas. |
 | Bunu hatırla: Toplantılarım salı günü | Şifreli not ekler. Hafıza panelinden düzenlenebilir. |
 | Ne hatırlıyorsun? | Kayıtları listeler. |
 | /sor Bir yıldız nasıl oluşur? | Aracı devreye sokmadan OpenRouter ile yanıtlar. |
@@ -46,7 +49,7 @@ Shift+Enter ile alt satıra geç. Aşağıdaki örnek iki aracı sırasıyla ça
 - Mikrofon düğmesi kayıt izni ve ücret onayı ister. Tekrar basınca veya yaklaşık 29 saniye sonra kayıt Whisper’a gönderilir. Sonuç doğrudan komut olarak işlenir.
 - **Seslendir** ve otomatik okuma aynı kaynağı kullanır. Cihaz sesi ücretsizdir. OpenRouter seçersen yanıtın ilk 1200 karakteri onayla buluta gönderilir. Ayarlardan dili, sesi ve otomatik okumayı değiştirebilirsin. Otomatik okuma başlangıçta kapalıdır.
 - F4 boşta kaydı başlatır. Kayıt sırasında gönderimden vazgeçer, konuşurken sesi keser. Durdurulan bir dış isteğin ücreti geri alınamaz.
-- Destekleyen tarayıcılarda dalga düğmesi “Hey Jarvis” modunu açar. Bu mod tarayıcının konuşma servisini kullanır. Tarayıcı sesi kendi sağlayıcısına gönderebilir. Oturum biterse yeniden açmak gerekir.
+- WebView2 konuşma tanımayı desteklediğinde dalga düğmesi “Hey Jarvis” modunu açar. Bu mod sesi tanıma sağlayıcısına gönderebilir. Oturum biterse yeniden açmak gerekir.
 
 ## Gizlilik ve sınırlar
 
