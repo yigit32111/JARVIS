@@ -16,6 +16,7 @@ class Engine:
         self.store, self.tools = store, tools
         self.task = None
         self.current = None
+        self.recycle_grants = {}
         for job in store.jobs("status='running'", limit=-1):
             if job["inflight"]:
                 job["error"] = "İşlem yarıda kesildi. Sonucu denetleyin, otomatik tekrarlanmadı."
@@ -44,10 +45,13 @@ class Engine:
         elif action == "approve" and state == "approval" and not self.store.stopped:
             new = "queued"
             job["ticket"] = materialize(job)
+            if job["ticket"]["tool"] == "recycle":
+                self.recycle_grants[ident] = time.monotonic() + 60
         else:
             raise ValueError("Görev bu işleme uygun değil.")
         if new != "queued":
             job.pop("ticket", None)
+            self.recycle_grants.pop(ident, None)
         if self.task and self.current == ident:
             self.task.cancel()
         self.store.save(job, new, action)
@@ -103,10 +107,13 @@ class Engine:
                     or (tool in EXTERNAL and not job["text"].startswith("/"))
                     or ("model" in step and not free(step["model"]))
                 )
-                if sensitive and job.pop("ticket", None) != step:
+                if sensitive and (
+                    job.pop("ticket", None) != step
+                    or (tool == "recycle" and time.monotonic() >= self.recycle_grants.pop(ident, 0))
+                ):
                     self.store.save(job, "approval", tool + ".approval")
                     return
-                job["inflight"] = sensitive or tool == "memory"
+                job["inflight"] = sensitive or tool in ("memory", "settings", "music")
                 self.store.save(job, "running", tool + ".start")
                 if tool in ("agent", "cloud"):
                     step["context"] = self.tools.router.context()

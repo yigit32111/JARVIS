@@ -1,67 +1,93 @@
-"""Loopback service scoped to the native WebView2 window."""
+"""JARVIS desktop IPC. No network listener, static server or browser entry point."""
 
 import asyncio
+import base64
+import json
 import os
-import secrets
-import socket
+import re
 import sys
-import threading
 from pathlib import Path
 
-import uvicorn
+import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jarvis.api import create_app
 from jarvis.config import Settings
 
-
-class Session:
-    def __init__(self, app, secret):
-        self.app = app
-        self.expected = ("jarvis_session=" + secret).encode("ascii")
-
-    async def __call__(self, scope, receive, send):
-        if scope["type"] in ("http", "websocket"):
-            cookies = dict(scope["headers"]).get(b"cookie", b"").split(b"; ")
-            if not any(secrets.compare_digest(c, self.expected) for c in cookies):
-                if scope["type"] == "websocket":
-                    await send({"type": "websocket.close", "code": 1008})
-                else:
-                    await send({"type": "http.response.start", "status": 403, "headers": []})
-                    await send({"type": "http.response.body", "body": b"Forbidden"})
-                return
-        await self.app(scope, receive, send)
+MAX_LINE = 1_600_000
 
 
-async def run():
-    home = Path(os.environ.pop("JARVIS_PROFILE"))
-    secret = secrets.token_hex(32)
-    config = Settings(home=home / "data")
-    server = uvicorn.Server(
-        uvicorn.Config(
-            Session(create_app(config), secret),
-            access_log=False,
-            proxy_headers=False,
-            timeout_graceful_shutdown=4,
-            log_level="warning",
-        )
-    )
+async def dispatch(client, message):
+    """Translate a WebView2 request into an in-memory ASGI call."""
+    path = message.get("path", "")
+    method = message.get("method")
+    if method not in ("GET", "POST", "DELETE") or not re.fullmatch(
+        r"[a-z]+(?:/[\w-]+)*(?:\?[a-zA-Z0-9&=._%-]+)?", path
+    ):
+        raise ValueError("Geçersiz masaüstü komutu.")
+    body = message.get("data")
+    if path.startswith("transcribe?"):
+        payload = {
+            "content": base64.b64decode(body, validate=True),
+            "headers": {"content-type": "audio/wav"},
+        }
+    else:
+        payload = {"json": body} if method != "GET" else {}
+    result = await client.request(method, "/api/" + path, **payload)
+    mime = result.headers.get("content-type", "")
+    if result.is_success and mime.startswith("audio/"):
+        return {"audio": base64.b64encode(result.content).decode("ascii"), "mime": mime}
+    if not result.is_success:
+        return {"error": result.json().get("error", "Geçersiz işlem.")}
+    return {"data": result.json()}
 
-    def exit_on_close():
-        sys.stdin.readline()
-        server.should_exit = True
 
-    threading.Thread(target=exit_on_close, daemon=True).start()
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        sock.bind(("127.0.0.1", 0 if os.environ.get("JARVIS_SMOKE") == "1" else 18765))
-        task = asyncio.create_task(server.serve(sockets=[sock]))
-        while not server.started and not task.done():
-            await asyncio.sleep(0.03)
-        if server.started:
-            print(str(sock.getsockname()[1]) + " " + secret, flush=True)
-        await task
+async def serve(cfg):
+    app = create_app(cfg)
+    transport = httpx.ASGITransport(app=app, client=("desktop", 0))
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=transport, base_url="http://desktop.invalid", trust_env=False
+        ) as client,
+    ):
+        pending = set()
+        writer = asyncio.Lock()
+
+        async def handle(message):
+            try:
+                reply = await dispatch(client, message)
+            except Exception:
+                # Never echo the input, credentials, or provider errors back into logs.
+                reply = {"error": "Masaüstü işlemi tamamlanamadı."}
+            reply["id"] = message["id"]
+            line = json.dumps(reply, ensure_ascii=True, separators=(",", ":")) + "\n"
+            async with writer:
+                await asyncio.to_thread(sys.stdout.write, line)
+                await asyncio.to_thread(sys.stdout.flush)
+
+        print("JARVIS_READY", flush=True)
+        try:
+            while True:
+                line = await asyncio.to_thread(sys.stdin.buffer.readline, MAX_LINE + 1)
+                if not line or len(line) > MAX_LINE:
+                    break
+                try:
+                    message = json.loads(line)
+                except (ValueError, UnicodeDecodeError):
+                    continue
+                if not isinstance(message, dict) or not isinstance(message.get("id"), str):
+                    continue
+                if len(pending) >= 32:
+                    await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+                task = asyncio.create_task(handle(message))
+                pending.add(task)
+                task.add_done_callback(pending.discard)
+        finally:
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
 
 
 if __name__ == "__main__":
-    asyncio.run(run())
+    asyncio.run(serve(Settings(home=Path(os.environ.pop("JARVIS_PROFILE")) / "data")))

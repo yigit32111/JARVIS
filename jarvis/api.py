@@ -6,14 +6,13 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .audio import windows_speech
-from .config import ROOT, Settings
+from .config import Settings
 from .engine import Engine
 from .memory import Memory
 from .metrics import Metrics
@@ -50,21 +49,11 @@ class Speech(BaseModel):
     approved: Literal[True]
 
 
-def safe_origin(headers, required=False):
-    host = headers.get("host", "")
-    origin = headers.get("origin")
-    return bool(
-        re.fullmatch(r"(localhost|127\.0\.0\.1)(:\d+)?", host)
-        and ((not required and not origin) or origin in ("http://" + host, "https://" + host))
-    )
-
-
 def fail(message, code=400):
     return JSONResponse({"error": message}, status_code=code)
 
 
-def create_app(cfg=None):
-    cfg = cfg or Settings()
+def create_app(cfg: Settings):
 
     @asynccontextmanager
     async def lifespan(app):
@@ -95,25 +84,11 @@ def create_app(cfg=None):
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
-        if not safe_origin(request.headers):
-            return fail("Kaynak reddedildi.", 403)
-        if request.url.path.startswith("/api/"):
-            if request.headers.get("x-jarvis") != "1":
-                return fail("İstemci reddedildi.", 403)
-            if request.method != "GET" and not request.headers.get("content-length", "").isdigit():
-                return fail("Uzunluk gerekli.", 411)
-            if int(request.headers.get("content-length", 0)) > 1_100_000:
-                return fail("İstek çok büyük.", 413)
-        response = await call_next(request)
-        response.headers.update(
-            {
-                "Cache-Control": "no-store",
-                "X-Content-Type-Options": "nosniff",
-                "Referrer-Policy": "no-referrer",
-                "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; connect-src 'self' ws://127.0.0.1:* ws://localhost:*",
-            }
-        )
-        return response
+        if not request.client or request.client.host != "desktop":
+            return fail("Yalnızca masaüstü oturumu kabul edilir.", 403)
+        if int(request.headers.get("content-length", 0)) > 1_100_000:
+            return fail("İstek çok büyük.", 413)
+        return await call_next(request)
 
     @app.exception_handler(ValueError)
     async def bad(request, exc):
@@ -148,28 +123,14 @@ def create_app(cfg=None):
         )
 
     @app.get("/api/state")
-    async def snapshot():
-        return state()
-
-    @app.websocket("/ws")
-    async def stream(ws: WebSocket):
-        if not safe_origin(ws.headers, True):
-            await ws.close(code=1008)
-            return
-        await ws.accept()
-        try:
-            previous = None
-            while True:
-                version = (store.db.total_changes, metrics.data["time"])
-                if version != previous:
-                    await ws.send_json(state())
-                    previous = version
-                try:
-                    await asyncio.wait_for(ws.receive_text(), 0.35)
-                except TimeoutError:
-                    pass
-        except WebSocketDisconnect:
-            pass
+    async def snapshot(since: str = ""):
+        # Wait for telemetry or a database change without continually copying history.
+        for _ in range(20):
+            version = f"{store.db.total_changes}-{metrics.data['time']}"
+            if version != since:
+                break
+            await asyncio.sleep(0.2)
+        return {**state(), "revision": version}
 
     @app.post("/api/verify")
     async def verify():
@@ -273,10 +234,4 @@ def create_app(cfg=None):
             return fail("Geçersiz WAV.")
         return {"text": await router.transcribe(raw, lang)}
 
-    dist = ROOT / "frontend/dist"
-    if dist.is_dir():
-        app.mount("/", StaticFiles(directory=dist, html=True))
     return app
-
-
-app = create_app()

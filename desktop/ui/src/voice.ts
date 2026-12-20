@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './data'
 import { encode, wakePhrase } from './sound'
+import pcm from './pcm.js?raw'
 export type Prefs = { lang: 'tr' | 'en'; voice: string; auto: boolean; cloud?: boolean }
 export function useVoice(
   p: Prefs,
@@ -212,7 +213,12 @@ export function useVoice(
         end()
         void ctx.close()
       }
-      await ctx.audioWorklet.addModule('/pcm.js')
+      const moduleUrl = URL.createObjectURL(new Blob([pcm], { type: 'text/javascript' }))
+      try {
+        await ctx.audioWorklet.addModule(moduleUrl)
+      } finally {
+        URL.revokeObjectURL(moduleUrl)
+      }
       if (id !== generation.current) return
       const src = ctx.createMediaStreamSource(stream),
         rec = new AudioWorkletNode(ctx, 'pcm')

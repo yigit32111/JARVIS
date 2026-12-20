@@ -17,27 +17,27 @@ def client(tmp_path):
     with TestClient(
         create_app(Settings(home=tmp_path, key="")),
         base_url="http://localhost",
-        headers={"x-jarvis": "1"},
+        client=("desktop", 0),
     ) as c:
         yield c
 
 
-def test_websocket_and_jobs(client):
-    assert client.get("/api/state", headers={"origin": "https://evil.invalid"}).status_code == 403
-    with client.websocket_connect(
-        "ws://localhost/ws", headers={"origin": "http://localhost"}
-    ) as ws:
-        assert "metrics" in ws.receive_json()
-        i = client.post("/api/jobs", json={"text": "/sistem"}).json()["id"]
-        for _ in range(30):
-            row = client.get("/api/state").json()["jobs"][0]
-            if row["status"] == "done":
-                break
-            time.sleep(0.05)
-        assert i == row["id"] and row["status"] == "done"
-        assert client.post("/api/power/stop", json={}).is_success
-        assert client.post("/api/jobs", json={"text": "/saat"}).status_code == 400
-        assert client.post("/api/power/unlock", json={}).is_success
+def test_desktop_and_jobs(client):
+    assert client.get("/").status_code == 404
+    initial = client.get("/api/state").json()
+    assert "metrics" in initial
+    i = client.post("/api/jobs", json={"text": "/sistem"}).json()["id"]
+    for _ in range(30):
+        state = client.get("/api/state").json()
+        row = state["jobs"][0]
+        if row["status"] == "done":
+            break
+        time.sleep(0.05)
+    assert state["revision"] != initial["revision"]
+    assert i == row["id"] and row["status"] == "done"
+    assert client.post("/api/power/stop", json={}).is_success
+    assert client.post("/api/jobs", json={"text": "/saat"}).status_code == 400
+    assert client.post("/api/power/unlock", json={}).is_success
 
 
 def test_key(client):

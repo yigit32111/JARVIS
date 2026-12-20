@@ -61,7 +61,7 @@ export function Telemetry({
                     <stop offset="1" stopColor="currentColor" stopOpacity=".01" />
                   </linearGradient>
                 </defs>
-                <path d="M0 7 H210 M0 24 H210 M0 41 H210" stroke="#163345" strokeDasharray="2 4" />
+                <path d="M0 7 H210 M0 24 H210 M0 41 H210" stroke="#323232" strokeDasharray="2 4" />
                 {m?.[key] != null && (
                   <>
                     <polygon points={'0,45 ' + points + ' 210,45'} fill={'url(#' + key + ')'} />

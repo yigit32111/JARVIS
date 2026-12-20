@@ -1,5 +1,4 @@
 fastapi>=0.115,<1
-uvicorn[standard]>=0.34,<1
 psutil>=6,<9
 httpx>=0.28,<1
 defusedxml==0.7.1
@@ -9,5 +8,6 @@ Pillow>=11
 winrt-Windows.Media.SpeechSynthesis; sys_platform == "win32"
 winrt-Windows.Storage.Streams; sys_platform == "win32"
 winrt-Windows.Media; sys_platform == "win32"
+winrt-Windows.Media.Control; sys_platform == "win32"
 winrt-Windows.Foundation; sys_platform == "win32"
 winrt-Windows.Foundation.Collections; sys_platform == "win32"

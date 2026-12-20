@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './bridge'
 test('responsive console and live metrics', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -21,9 +21,19 @@ test('responsive console and live metrics', async ({ page }) => {
       expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(
         height,
       )
-    await page.screenshot({ path: '../artifacts/view-' + width + '.png', fullPage: true })
+    await page.screenshot({ path: '../../artifacts/view-' + width + '.png', fullPage: true })
   }
   expect(errors).toEqual([])
+})
+test('recycle bin requires explicit approval and can be rejected', async ({ page }) => {
+  await page.goto('/')
+  const input = page.getByLabel('Komut', { exact: true })
+  await input.fill('Jarvis, çöp kutusunu temizle.')
+  await input.press('Enter')
+  await expect(page.locator('.approve')).toContainText('kalıcı olarak silinecek')
+  await expect(page.getByText('Kalıcı olarak boşalt')).toBeVisible()
+  await page.getByText('Reddet').click()
+  await expect(page.locator('.approve')).toHaveCount(0)
 })
 test('conversation, approval and stop', async ({ page }) => {
   await page.goto('/')
@@ -59,33 +69,31 @@ test('conversation, approval and stop', async ({ page }) => {
 test.use({
   launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
 })
-test('Windows voice preview plays and completes without a paid request', async ({ page }) => {
+test('Windows voice preview plays and completes without a paid request', async ({ page, calls }) => {
   test.skip(process.env.JARVIS_TEST_WINDOWS_TTS !== '1', 'Requires a Turkish voice installed in Windows')
   let cloud = false
-  await page.route('**/api/speech', async (route) => {
+  calls.set('speech', () => {
     cloud = true
-    await route.abort()
+    return { error: 'unexpected cloud request' }
   })
   await page.goto('/')
   await page.getByTitle('Ayarlar').click()
   await page.getByLabel('Ses kaynağı').selectOption('browser')
-  const response = page.waitForResponse((r) => r.url().endsWith('/api/speech/windows'))
   await page.getByText('Sesi dene', { exact: true }).click()
-  expect((await response).headers()['content-type']).toContain('audio/wav')
   await expect(page.locator('.status')).toHaveText('Konuşuyorum')
   await expect(page.locator('.status')).toHaveText('Komut bekliyor')
   expect(cloud).toBe(false)
 })
 test.describe('synthetic audio', () => {
-  test('capture, transcribe, play and interrupt with F4', async ({ page }) => {
+  test('capture, transcribe, play and interrupt with F4', async ({ page, calls }) => {
     let wav: Buffer | undefined
-    await page.route('**/api/transcribe?*', async (route) => {
-      wav = route.request().postDataBuffer()!
-      await route.fulfill({ json: { text: '/saat' } })
+    calls.set('transcribe', (message) => {
+      wav = Buffer.from(message.data, 'base64')
+      return { data: { text: '/saat' } }
     })
-    await page.route('**/api/speech', async (route) => {
-      expect(route.request().postDataJSON().voice).toEqual('Charon')
-      await route.fulfill({ body: wav!, contentType: 'audio/wav' })
+    calls.set('speech', (message) => {
+      expect(message.data.voice).toEqual('Charon')
+      return { audio: wav!.toString('base64'), mime: 'audio/wav' }
     })
     await page.goto('/')
     await page.getByTitle('Ayarlar').click()

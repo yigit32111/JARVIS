@@ -33,7 +33,7 @@ class Settings:
         default_factory=lambda: frozenset(
             env(
                 "TOOLS",
-                "system,clock,files,read,write,memory,recall,cloud,voice,report,python,terminal,app,browser,news,github,reminder",
+                "system,clock,files,read,write,memory,recall,cloud,voice,report,python,terminal,app,settings,recycle,music,browser,news,github,reminder",
             ).split(",")
         )
     )

@@ -7,7 +7,7 @@ type Props = {
   mute: boolean
 }
 const tau = Math.PI * 2
-const cyan = '#51eaff'
+const gold = '#ffd500'
 function render(c: CanvasRenderingContext2D, now: number, p: Props) {
   const energy = p.level.current,
     t = now * (p.busy ? 1.75 : 1)
@@ -27,52 +27,52 @@ function render(c: CanvasRenderingContext2D, now: number, p: Props) {
     c.fillRect(-r, -r, 2 * r, 2 * r)
   }
   c.globalCompositeOperation = 'source-over'
-  glow(288, ['#0085ff44', '#0072ff26', '#007aff08', '#002b6000'])
+  glow(288, ['#ffb40038', '#ff9b001c', '#ffad0008', '#50340000'])
   c.save()
   for (let i = 0; i < 240; i++) {
     c.rotate(tau / 240)
     const major = i % 10 === 0
-    c.fillStyle = major ? '#74dfffaa' : '#2c7d9d88'
+    c.fillStyle = major ? '#ffe779aa' : '#b18f2988'
     c.fillRect(-0.55, 249, major ? 1.5 : 1, major ? 11 : i % 2 ? 3 : 6)
   }
-  for (const r of [199, 211, 235, 245, 272]) arc(r, '#3283b55a', 0.8)
+  for (const r of [199, 211, 235, 245, 272]) arc(r, '#d4ac395a', 0.8)
   for (let i = 0; i < 4; i++) {
     c.rotate(PI / 2)
-    arc(244, '#4dbfe8ab', 1.6, 0.14, 1.15)
-    arc(238, '#69daff', 2.6, 0.42, 0.73)
-    arc(228, '#155382', 5, 0.22, 1.36)
-    arc(227, '#248abe', 2, 0.23, 0.42)
-    c.fillStyle = cyan
+    arc(244, '#ffd647ab', 1.6, 0.14, 1.15)
+    arc(238, '#ffe76d', 2.6, 0.42, 0.73)
+    arc(228, '#805c11', 5, 0.22, 1.36)
+    arc(227, '#cb950b', 2, 0.23, 0.42)
+    c.fillStyle = gold
     c.beginPath()
     c.moveTo(264, 0)
     c.lineTo(273, -4)
     c.lineTo(273, 4)
     c.fill()
     c.fillRect(276, -0.6, 15, 1.2)
-    for (let n = 0; n < 5; n++) arc(217, '#63e5ffb0', 3, 0.65 + n * 0.06, 0.69 + n * 0.06)
+    for (let n = 0; n < 5; n++) arc(217, '#ffe671b0', 3, 0.65 + n * 0.06, 0.69 + n * 0.06)
   }
   c.rotate(-t * 0.1)
   for (let i = 0; i < 3; i++) {
     c.rotate(tau / 3)
-    arc(204, '#38c8ff88', 1.4, 0.06, 1.65)
-    arc(204, cyan, 2.7, 0.08, 0.52)
-    arc(194, '#50ceff44', 7, 0.05, 1.32)
-    c.fillStyle = '#8af5ff'
+    arc(204, '#ffd50088', 1.4, 0.06, 1.65)
+    arc(204, gold, 2.7, 0.08, 0.52)
+    arc(194, '#ffcd2044', 7, 0.05, 1.32)
+    c.fillStyle = '#ffed96'
     c.fillRect(201, -2, 6, 4)
   }
   c.restore()
   c.save()
   c.rotate(t * 0.15)
   c.setLineDash([1, 5])
-  arc(185, '#6df7ffbb', 4)
+  arc(185, '#ffe674bb', 4)
   c.setLineDash([])
-  arc(185, '#5bf6ff', 3, 0, (tau * p.power) / 100)
+  arc(185, '#ffed88', 3, 0, (tau * p.power) / 100)
   c.restore()
   c.globalCompositeOperation = 'lighter'
   const scale = 1 + energy * 0.1 + sin(t * 1.6) * 0.018
   c.save()
   c.scale(scale, scale)
-  glow(188, ['#d9ffff', '#228dff75', '#005dff48', '#0069ef50', '#009fff05'])
+  glow(188, ['#fffddb', '#ffba1575', '#ff8a003a', '#f7950038', '#ffae0005'])
   // Tilt a field of luminous, rippling latitude lines into a hollow sphere.
   c.save()
   c.rotate(-0.36 + sin(t * 0.25) * 0.13)
@@ -90,13 +90,13 @@ function render(c: CanvasRenderingContext2D, now: number, p: Props) {
       if (k === 0) c.moveTo(x, y)
       else c.lineTo(x, y)
     }
-    c.strokeStyle = j % 4 ? '#008eff51' : '#20dfff8a'
+    c.strokeStyle = j % 4 ? '#ffae0051' : '#ffdc208a'
     c.lineWidth = j % 4 ? 0.65 : 1.1
     c.stroke()
   }
   c.restore()
   // Deterministic particles projected in 3D around the live core.
-  c.fillStyle = '#80eaff'
+  c.fillStyle = '#ffed86'
   for (let i = 1; i < 2050; i++) {
     const z = i / 1025 - 1,
       a = i * 2.39996 + t * 0.12,
@@ -114,21 +114,21 @@ function render(c: CanvasRenderingContext2D, now: number, p: Props) {
     const size = 132 + 12 * sin(i + t)
     c.beginPath()
     c.ellipse(0, 0, size, 58 + 50 * sin(t * 0.36 + i), t * 0.16, 0, tau)
-    c.strokeStyle = i % 2 ? '#28b7ff66' : '#027bff77'
+    c.strokeStyle = i % 2 ? '#ffd72866' : '#ff9f0277'
     c.lineWidth = 0.85
     c.stroke()
   }
-  glow(90, ['#fbffff', '#52faff', '#008bff8a', '#0036ff33', '#0027ff00'])
+  glow(90, ['#fffffb', '#fff178', '#ffbc008a', '#ff8b0033', '#ff700000'])
   c.restore()
   const flare = c.createLinearGradient(-245, 0, 245, 0)
-  ;['#037aff00', '#128fff33', '#adffff', '#128fff33', '#037aff00'].forEach((col, i) =>
+  ;['#ff950300', '#ffac1233', '#fff9ad', '#ffac1233', '#ff950300'].forEach((col, i) =>
     flare.addColorStop(i / 4, col),
   )
   c.fillStyle = flare
   c.fillRect(-245, -0.5, 490, 1.2)
   c.globalCompositeOperation = 'source-over'
   if (p.mute) {
-    c.fillStyle = '#0209139c'
+    c.fillStyle = '#0909099c'
     c.fillRect(-300, -300, 600, 600)
   }
 }
@@ -157,7 +157,7 @@ export function Core(props: Props) {
         const v = Math.abs(p.samples.current[Math.floor((i * 128) / 79)])
         const h =
           3 + Math.min(70, v * 210) + (p.busy ? Math.abs(Math.sin(i * 0.24 - ms * 0.005)) * 18 : 0)
-        w.fillStyle = 'rgba(88,227,255,' + (0.12 + 0.87 * Math.sin((i / 79) * Math.PI)) + ')'
+        w.fillStyle = 'rgba(255,213,0,' + (0.12 + 0.87 * Math.sin((i / 79) * Math.PI)) + ')'
         w.fillRect(i * 6, 40 - h / 2, 3, h)
       }
     }

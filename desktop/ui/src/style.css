@@ -1,22 +1,22 @@
 :root {
   color-scheme: dark;
-  --cyan: #60eaff;
-  --muted: #90acc1;
-  --line: #18364a;
-  --blue: #50a4ff;
-  --ink: #030912;
+  --accent: #ffd500;
+  --muted: #adadad;
+  --line: #2d2d2d;
+  --highlight: #ffe569;
+  --ink: #090909;
   --mono: Consolas, monospace;
   font:
     15px 'Geist Variable',
     Arial,
     sans-serif;
-  color: #def3ff;
+  color: #f6f6f6;
   background: var(--ink);
 }
 * {
   box-sizing: border-box;
   scrollbar-width: thin;
-  scrollbar-color: #20455d transparent;
+  scrollbar-color: #444444 transparent;
 }
 body,
 h1,
@@ -73,8 +73,8 @@ button {
 }
 button:hover:enabled,
 button[aria-pressed='true'] {
-  color: var(--cyan);
-  background: #12314c99;
+  color: var(--accent);
+  background: #453b1499;
 }
 button:active:enabled {
   transform: scale(0.96);
@@ -84,7 +84,7 @@ button:disabled {
   cursor: default;
 }
 :focus-visible {
-  outline: 2px solid var(--cyan);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 svg.lucide {
@@ -101,23 +101,23 @@ svg.lucide {
   isolation: isolate;
   position: relative;
   background:
-    radial-gradient(ellipse at 48% 44%, #07345d85, transparent 50%),
-    linear-gradient(115deg, #050d18, #02070e 72%, #040d17);
+    radial-gradient(ellipse at 48% 44%, #48370655, transparent 50%),
+    linear-gradient(115deg, #0c0c0c, #090909 72%, #0b0b0b);
 }
 .shell:before {
   content: '';
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(#5caff009 1px, transparent 1px),
-    linear-gradient(90deg, #5caff009 1px, transparent 1px);
+    linear-gradient(#ffd84e06 1px, transparent 1px),
+    linear-gradient(90deg, #ffd84e06 1px, transparent 1px);
   background-size: 52px 52px;
   z-index: -1;
 }
 header,
 footer {
   border-color: var(--line);
-  background: #050e19e6;
+  background: #0e0e0ef2;
   padding: 0 clamp(20px, 2.5vw, 60px);
   gap: 28px;
 }
@@ -129,18 +129,18 @@ h1 {
   font-size: 23px;
   letter-spacing: 0.18em;
   gap: 14px;
-  color: #e2faff;
+  color: #ffffff;
   white-space: nowrap;
 }
 h1 img {
   width: 43px;
-  filter: drop-shadow(0 0 9px #00dbff66);
+  filter: drop-shadow(0 0 9px #ffd50055);
 }
 .connection {
   font-size: 13px;
-  color: #7ee6cc;
+  color: #84d4b4;
   gap: 9px;
-  border-left: 1px solid #1d394b;
+  border-left: 1px solid #343434;
   padding-left: 28px;
 }
 .connection i {
@@ -173,7 +173,7 @@ nav {
   gap: 6px;
 }
 nav button {
-  color: #a6cbdf;
+  color: #dcdcdc;
 }
 main {
   display: grid;
@@ -192,10 +192,10 @@ main > * {
 }
 .panel {
   border: 1px solid var(--line);
-  background: linear-gradient(125deg, #0b1c2de0, #06101ccc 70%);
+  background: linear-gradient(125deg, #151515f0, #101010ed 70%);
   position: relative;
   border-radius: 12px;
-  box-shadow: inset 0 1px #1a446239;
+  box-shadow: inset 0 1px #ffffff0d;
   overflow: hidden;
 }
 .panel:before {
@@ -205,8 +205,8 @@ main > * {
   top: 0;
   width: 52px;
   height: 1px;
-  background: #3bdcff;
-  box-shadow: 0 0 10px #00c3ff88;
+  background: #ffd500;
+  box-shadow: 0 0 10px #ffd50077;
 }
 h2 {
   height: 58px;
@@ -224,7 +224,7 @@ h2 > svg,
 .all,
 .read,
 .approve b {
-  color: var(--cyan);
+  color: var(--accent);
 }
 h2 button {
   margin-left: auto;
@@ -250,7 +250,7 @@ h2 button {
   min-height: 0;
 }
 .metric {
-  --tint: #44e1fc;
+  --tint: #ffd500;
   margin: 0 20px;
   flex: 1;
   min-height: 0;
@@ -261,14 +261,14 @@ h2 button {
   color: var(--tint);
 }
 .metric.ram {
-  --tint: #639dff;
+  --tint: #ffab42;
 }
 .metric.gpu {
-  --tint: #47dfbc;
+  --tint: #84d4b4;
 }
 .metric > div {
   font-size: 13px;
-  color: #b6ccdc;
+  color: #d5d5d5;
   font-weight: 580;
   letter-spacing: 0.07em;
 }
@@ -278,7 +278,7 @@ h2 button {
 }
 .metric strong {
   font: 22px var(--mono);
-  color: #f0fbff;
+  color: #fafafa;
   margin-left: auto;
 }
 .metric small {
@@ -300,7 +300,7 @@ h2 button {
   justify-content: space-between;
 }
 .disk b {
-  color: #d9eeff;
+  color: #f0f0f0;
   font: 14px var(--mono);
 }
 .tasks h2 {
@@ -310,7 +310,7 @@ h2 button {
 }
 .count {
   font: 13px var(--mono);
-  background: #0c2a3d;
+  background: #2a2a2a;
   padding: 3px 7px;
   border-radius: 5px;
 }
@@ -332,14 +332,14 @@ h2 button {
   width: 28px;
   height: 28px;
   stroke-width: 1.2;
-  color: #53839f;
+  color: #969696;
 }
 .row {
   width: 100%;
   justify-content: flex-start;
   font-size: 14px;
   text-align: left;
-  border-bottom: 1px solid #163247;
+  border-bottom: 1px solid #292929;
   padding: 12px 0;
 }
 .taskbody .row {
@@ -400,7 +400,7 @@ small {
   position: absolute;
   width: 12px;
   height: 12px;
-  border: solid #3678a591;
+  border: solid #aa922f91;
   border-width: 1px 0 0 1px;
   left: 5%;
   top: 5%;
@@ -428,8 +428,8 @@ small {
   object-fit: fill;
 }
 .status {
-  color: #c0f4ff;
-  text-shadow: 0 0 20px #42cfff80;
+  color: #fff2b9;
+  text-shadow: 0 0 20px #ffcd0040;
   letter-spacing: 0.2em;
   font-size: clamp(15px, 1.4vw, 21px);
   font-weight: 500;
@@ -443,30 +443,30 @@ small {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 1px solid #275069;
-  background: #071827;
-  color: #a8cce2;
+  border: 1px solid #3b3b3b;
+  background: #171717;
+  color: #dddddd;
 }
 .controls button[aria-pressed='true'] {
-  color: var(--cyan);
-  border-color: var(--cyan);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 .controls .mic {
   width: 72px;
   height: 72px;
-  border: 1px solid #70f2ff;
+  border: 1px solid #ffea70;
   box-shadow:
-    0 0 0 5px #042035,
-    0 0 0 6px #11658c,
-    0 0 38px #009aff42,
-    inset 0 0 22px #00caff3d;
-  color: #cbfaff;
-  background: linear-gradient(145deg, #0b5a7e, #042338);
+    0 0 0 5px #29240e,
+    0 0 0 6px #997918,
+    0 0 38px #ffbe0042,
+    inset 0 0 22px #ffed8b3d;
+  color: #161300;
+  background: linear-gradient(145deg, #ffe960, #ffd100);
 }
 .controls .mic:hover {
   box-shadow:
-    0 0 0 6px #1178a9,
-    0 0 42px #00dfff83;
+    0 0 0 6px #b9940d,
+    0 0 42px #ffca0060;
 }
 .mic svg {
   width: 31px;
@@ -474,20 +474,21 @@ small {
 }
 .controls .recording {
   background: #712737;
+  color: #fff;
   border-color: #ff9a9a;
 }
 .provider {
   font-size: 13px;
   gap: 8px;
-  color: #a2bacd;
+  color: #bebebe;
   max-width: 100%;
   overflow-wrap: anywhere;
 }
 .provider svg:first-child {
-  color: #61caff;
+  color: #ffdc44;
 }
 .provider.ready svg:first-child {
-  color: #51eacc;
+  color: #84d4b4;
 }
 .messages {
   padding: 22px 18px;
@@ -515,16 +516,17 @@ small {
 .user {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  background: #102339;
+  background: #1b1b1b;
   border-radius: 2px 12px 12px 12px;
   padding: 13px 15px;
   margin-bottom: 8px;
-  color: #d9edff;
+  color: #f2f2f2;
 }
 .user {
   border-radius: 12px 2px 12px 12px;
   margin: 22px 0 16px auto;
-  background: #103858;
+  background: #30290f;
+  border: 1px solid #77651a;
   max-width: 90%;
   width: fit-content;
 }
@@ -537,20 +539,20 @@ small {
 .actions button,
 .primary {
   font-size: 13px;
-  color: #b5d8ed;
-  border: 1px solid #1d4158;
+  color: #e4e4e4;
+  border: 1px solid #363636;
   padding: 11px 12px;
-  background: #0b223540;
+  background: #191919cc;
 }
 .suggestions button {
   text-align: left;
   justify-content: space-between;
 }
 .suggestions button:hover {
-  border-color: var(--cyan);
+  border-color: var(--accent);
 }
 .suggestions svg {
-  color: var(--cyan);
+  color: var(--accent);
 }
 .read,
 .chatlinks button {
@@ -565,12 +567,12 @@ small {
 .compose {
   margin: 8px 16px 0;
   padding: 7px 8px 7px 14px;
-  border: 1px solid #27516b;
-  background: #040e1b;
+  border: 1px solid #404040;
+  background: #151515;
   border-radius: 10px;
 }
 .compose:focus-within {
-  border-color: var(--cyan);
+  border-color: var(--accent);
 }
 .compose textarea {
   padding: 0;
@@ -586,11 +588,11 @@ small {
   field-sizing: content;
 }
 ::placeholder {
-  color: #829fb4;
+  color: #ababab;
 }
 .compose button {
-  background: var(--cyan);
-  color: #032136;
+  background: var(--accent);
+  color: #111111;
 }
 .compose button:disabled {
   opacity: 0.72;
@@ -611,7 +613,7 @@ footer svg.lucide {
   width: 17px;
 }
 footer span svg {
-  color: #5cd8fa;
+  color: #ffdb38;
 }
 footer span:nth-child(2) {
   border-left: 1px solid var(--line);
@@ -632,16 +634,16 @@ button.danger:hover:enabled {
   color: white;
 }
 dialog {
-  background: #091624;
-  color: #e3f5ff;
-  border: 1px solid #265574;
+  background: #121212;
+  color: #f8f8f8;
+  border: 1px solid #404040;
   border-radius: 15px;
   padding: 0;
   width: min(92vw, 500px);
   max-height: 86dvh;
 }
 dialog::backdrop {
-  background: #000912b8;
+  background: #000000bb;
   backdrop-filter: blur(6px);
 }
 article {
@@ -653,20 +655,20 @@ article h2 {
   margin-bottom: 18px;
   position: sticky;
   top: 0;
-  background: #091624;
+  background: #121212;
   z-index: 1;
 }
 h3 {
   font-size: 15px;
   font-weight: 550;
   margin-top: 20px;
-  color: var(--cyan);
+  color: var(--accent);
 }
 label {
   display: grid;
   gap: 7px;
   margin: 14px 0;
-  color: #bfd9eb;
+  color: #d8d8d8;
   font-size: 13px;
 }
 input,
@@ -674,8 +676,8 @@ select,
 textarea {
   min-width: 0;
   width: 100%;
-  border: 1px solid #284961;
-  background: #030e1b;
+  border: 1px solid #393939;
+  background: #191919;
   border-radius: 7px;
   padding: 11px;
 }
@@ -689,7 +691,7 @@ article textarea {
 }
 .check input {
   width: auto;
-  accent-color: var(--cyan);
+  accent-color: var(--accent);
 }
 .pair {
   display: grid;
@@ -706,12 +708,12 @@ pre {
   font-size: 13px;
 }
 pre {
-  color: #d4e9f8;
+  color: #efefef;
   font-family: var(--mono);
 }
 summary {
   cursor: pointer;
-  color: var(--cyan);
+  color: var(--accent);
 }
 .actions {
   margin-top: 12px;
@@ -724,8 +726,8 @@ summary {
 }
 .actions .primary,
 .primary {
-  background: #78e7fc;
-  color: #041b2a;
+  background: linear-gradient(105deg, var(--accent), var(--highlight));
+  color: #111111;
   font-weight: 600;
 }
 .entry {
@@ -735,7 +737,7 @@ summary {
 .approve {
   padding: 12px;
   margin-top: 10px;
-  background: #14293a;
+  background: #262626;
   border-radius: 8px;
 }
 .approve pre {
@@ -906,7 +908,7 @@ summary {
     justify-content: space-between;
     gap: 2px;
     z-index: 2;
-    background: #05101df7;
+    background: #0f0f0ff7;
   }
   footer span {
     display: none;

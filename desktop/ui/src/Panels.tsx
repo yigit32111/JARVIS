@@ -26,18 +26,29 @@ export function JobActions({ j, fail }: { j: Job; fail: Actions['fail'] }) {
       {step && (
         <div className="approve">
           <b>
-            <ShieldCheck /> Onay gerekiyor · {step.tool}
+            <ShieldCheck /> Onay gerekiyor ·{' '}
+            {step.tool === 'recycle' ? 'Geri Dönüşüm Kutusu' : step.tool}
           </b>
           {step.model && <p>OpenRouter · {step.model} · Ücret uygulanabilir.</p>}
           {step.tool === 'vision' && <p>Ana ekranın görüntüsü OpenRouter’a gönderilecek.</p>}
           {step.tool === 'write' && <p>Mevcut dosya aynı isimdeyse üzerine yazılacak.</p>}
-          <pre>{step.arg}</pre>
+          {step.tool === 'recycle' && (
+            <p>
+              Tüm sürücülerdeki Geri Dönüşüm Kutusu içeriği kalıcı olarak silinecek. Bu işlemi geri
+              alamazsın.
+            </p>
+          )}
+          {step.arg && <pre>{step.arg}</pre>}
         </div>
       )}
       <div className="actions">
         {step ? (
-          <button disabled={pending} className="primary" onClick={() => run('approve')}>
-            Bir kez onayla
+          <button
+            disabled={pending}
+            className={step.tool === 'recycle' ? 'danger' : 'primary'}
+            onClick={() => run('approve')}
+          >
+            {step.tool === 'recycle' ? 'Kalıcı olarak boşalt' : 'Bir kez onayla'}
           </button>
         ) : j.status === 'paused' ? (
           <button disabled={pending} onClick={() => run('resume')}>
@@ -180,7 +191,11 @@ function Settings({ state, prefs, save, fail, close, preview, audioBusy, stopAud
         </select>
       </label>
       {state.tools.includes('voice') && (
-        <button type="button" className="primary" onClick={() => (audioBusy ? stopAudio() : preview(p))}>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => (audioBusy ? stopAudio() : preview(p))}
+        >
           {audioBusy ? 'Sesi durdur' : 'Sesi dene'}
         </button>
       )}
@@ -423,7 +438,12 @@ export function Panels(props: Props) {
         {panel === 'logs' && <Logs {...props} />}
         {panel === 'help' && (
           <>
-            <p>Komutu seçip düzenle. Birden fazla komutu ayrı satırlarda gönderebilirsin.</p>
+            <p>
+              Komutu seçip düzenle. Eğik çizgiyle başlayan komutları ayrı satırlarda birleştirebilirsin.
+            </p>
+            <p>
+              Müzik aç komutu önce Spotify oturumunu dener. Oturum yoksa YouTube’da lo-fi yayını açar.
+            </p>
             {[
               '/sistem',
               '/saat',
@@ -436,6 +456,12 @@ export function Panels(props: Props) {
               '/haber',
               '/github fastapi/fastapi',
               '/aç notepad',
+              'Windows ayarlarını aç',
+              'Ses ayarlarını aç',
+              'Çöp kutusunu temizle',
+              'Müzik aç',
+              'Spotify’dan müzik aç',
+              'YouTube’dan müzik aç',
               '/web youtube uzay',
               '/terminal python --version',
               '/kod örnek.py | Merhaba yazdır',

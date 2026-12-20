@@ -1,9 +1,10 @@
+import asyncio
 from datetime import datetime
 
-from . import connectors, desktop, models
+from . import connectors, desktop, models, windows
 from .store import check_text
 
-APPROVAL = {"app", "browser", "python", "write", "terminal", "vision", "mcp", "mail"}
+APPROVAL = {"app", "browser", "python", "write", "terminal", "vision", "mcp", "mail", "recycle"}
 EXTERNAL = {"news", "github"}
 ALIASES = {"generate": "cloud", "agent": "cloud"}
 
@@ -43,6 +44,12 @@ class Tools:
                 result = desktop.write(folder, arg)
             case "app":
                 result = desktop.launch(arg)
+            case "settings":
+                result = windows.settings(arg)
+            case "recycle":
+                result = await asyncio.to_thread(windows.recycle)
+            case "music":
+                result = await windows.music(arg)
             case "browser":
                 result = desktop.browse(arg)
             case "terminal":

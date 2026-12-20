@@ -60,9 +60,31 @@ def direct(text):
         if len(result) > 8:
             raise ValueError("En fazla sekiz adım kullanılabilir.")
         return result
-    query = text.casefold().replace("i̇", "i").strip(".?! ")
-    if query.startswith(("jarvis, ", "jarvis ")):
-        return direct(text.split(" ", 1)[1].strip())
+    text = re.sub(r"^(?:hey[ ,]+)?(?:jarvis|carvis|cervis)[ ,!.]+", "", text.strip(), flags=re.I)
+    if text.startswith("/"):
+        return direct(text)
+    query = " ".join(text.casefold().replace("i̇", "i").strip(".?! ").split())
+    query = query.removeprefix("lütfen ").removesuffix(" lütfen")
+    query = re.sub(r" m[ıiuü]s[ıiuü]n(?:[ıiuü]z)?$", "", query)
+    page = re.fullmatch(
+        r"(?:(?:windows|sistem|bilgisayar) )?(?:(ses|ekran|bluetooth|wi-fi) )?ayarlar(?:[ıi](?:n[ıi])?)? (?:aç|ac|göster|açar)",
+        query,
+    )
+    if page or query in ("open settings", "open windows settings"):
+        return [step("settings", (page[1] or "") if page else "")]
+    if (
+        re.fullmatch(
+            r"(?:çöp|geri dönüşüm) kutusu(?:nu)? (?:temizle|boşalt|temizler|boşaltır)", query
+        )
+        or query == "empty recycle bin"
+    ):
+        return [step("recycle")]
+    music = re.fullmatch(
+        r"(?:(spotify|youtube)(?:['’]?d[ae]n?)? )?(?:bir )?(?:müzik|şarkı|parça) (?:aç|çal|başlat|açar|çalar)",
+        query,
+    )
+    if music or query == "play music":
+        return [step("music", (music[1] or "auto") if music else "auto")]
     if query in ("ne hatırlıyorsun", "what do you remember"):
         return [step("recall")]
     if query.startswith("bunu hatırla:"):

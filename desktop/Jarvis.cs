@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -20,7 +21,8 @@ internal sealed class Jarvis : Form
     bool closing;
     FormWindowState oldState;
     FormBorderStyle oldStyle;
-    string origin;
+    const string origin = "https://jarvis.invalid/";
+    readonly SemaphoreSlim writes = new SemaphoreSlim(1, 1);
 
     Jarvis(bool testing)
     {
@@ -30,14 +32,14 @@ internal sealed class Jarvis : Form
         Directory.CreateDirectory(profile);
         Text = "JARVIS";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        BackColor = Color.FromArgb(3, 9, 18);
+        BackColor = Color.FromArgb(9, 9, 9);
         MinimumSize = new Size(860, 680);
         Size = new Size(1360, 880);
         StartPosition = FormStartPosition.CenterScreen;
         if (smoke) { ShowInTaskbar = false; Opacity = 0; }
         message.Dock = DockStyle.Fill;
         message.TextAlign = ContentAlignment.MiddleCenter;
-        message.ForeColor = Color.FromArgb(96, 234, 255);
+        message.ForeColor = Color.FromArgb(255, 213, 0);
         message.Font = new Font("Segoe UI", 16);
         message.Text = "J.A.R.V.I.S    /    Başlatılıyor…";
         view.Dock = DockStyle.Fill;
@@ -80,7 +82,7 @@ internal sealed class Jarvis : Form
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
         };
         start.EnvironmentVariables["JARVIS_PROFILE"] = profile;
-        start.EnvironmentVariables["JARVIS_SMOKE"] = smoke ? "1" : "0";
+        start.StandardOutputEncoding = Encoding.UTF8;
         service = new Process { StartInfo = start };
         service.Start();
         service.ErrorDataReceived += (s,e) => { if (smoke && e.Data != null) Console.Error.WriteLine(e.Data); };
@@ -88,11 +90,8 @@ internal sealed class Jarvis : Form
         var handshake = service.StandardOutput.ReadLineAsync();
         if (await Task.WhenAny(handshake, Task.Delay(25000)) != handshake)
             throw new Exception("JARVIS servisi zamanında başlayamadı.");
-        var pair = ((await handshake) ?? "").Split(' ');
-        int port;
-        if (pair.Length != 2 || !Int32.TryParse(pair[0], out port) || pair[1].Length != 64)
-            throw new Exception("JARVIS servisi açılamadı. 18765 portunu ve profil klasörünü kontrol edin.");
-        origin = "http://127.0.0.1:" + port + "/";
+        if ((await handshake) != "JARVIS_READY")
+            throw new Exception("JARVIS çekirdeği açılamadı. Uygulamayı ve profil klasörünü kontrol edin.");
         service.Exited += (s,e) => {
             if (!closing && IsHandleCreated) BeginInvoke(new Action(() => Failure("JARVIS servisi kapandı.")));
         };
@@ -105,11 +104,26 @@ internal sealed class Jarvis : Form
         core.Settings.IsPasswordAutosaveEnabled = false;
         core.Settings.IsGeneralAutofillEnabled = false;
         core.Settings.IsStatusBarEnabled = false;
-        var cookie = core.CookieManager.CreateCookie("jarvis_session", pair[1], "127.0.0.1", "/");
-        cookie.IsHttpOnly = true;
-        cookie.SameSite = CoreWebView2CookieSameSiteKind.Strict;
-        core.CookieManager.AddOrUpdateCookie(cookie);
-        core.NavigationStarting += (s,e) => { e.Cancel = !e.Uri.StartsWith(origin, StringComparison.Ordinal); };
+        core.SetVirtualHostNameToFolderMapping("jarvis.invalid", Path.Combine(root, "ui"),
+            CoreWebView2HostResourceAccessKind.Deny);
+        core.NavigationStarting += (s,e) => { e.Cancel = e.Uri != origin + "index.html"; };
+        core.WebMessageReceived += async (s,e) => {
+            if (e.Source != origin + "index.html" || closing) return;
+            var line = e.WebMessageAsJson;
+            if (line.IndexOfAny(new[]{'\r','\n'}) >= 0 || line.Length > 1500000) return;
+            var bytes = Encoding.UTF8.GetBytes(line + "\n");
+            if (bytes.Length > 1600000) return;
+            await writes.WaitAsync();
+            try {
+                if (!closing) {
+                    var pipe = service.StandardInput.BaseStream;
+                    await pipe.WriteAsync(bytes,0,bytes.Length);
+                    await pipe.FlushAsync();
+                }
+            } catch (ObjectDisposedException) { if (!closing) Failure("Bağlantı kapandı.");
+            } catch (IOException) { Failure("JARVIS çekirdeğine ulaşılamadı."); }
+            finally { writes.Release(); }
+        };
         core.NewWindowRequested += (s,e) => { e.Handled = true; };
         core.PermissionRequested += (s,e) => {
             if (!e.Uri.StartsWith(origin, StringComparison.Ordinal) ||
@@ -128,8 +142,19 @@ internal sealed class Jarvis : Form
             message.Visible = false;
             view.Focus();
         };
-        core.Navigate(origin);
+        core.Navigate(origin + "index.html");
+        var pump = ReadReplies(core);
         if (smoke) await SmokeTest(core);
+        await pump;
+    }
+
+    async Task ReadReplies(CoreWebView2 core)
+    {
+        while (!closing) {
+            var line = await service.StandardOutput.ReadLineAsync();
+            if (line == null || closing) return;
+            if (core.Source == origin + "index.html") core.PostWebMessageAsJson(line);
+        }
     }
 
     async Task SmokeTest(CoreWebView2 core)
@@ -141,7 +166,7 @@ internal sealed class Jarvis : Form
             await core.ExecuteScriptAsync("document.querySelector('.suggestions button').click()");
             for (int j=0; j<50; j++) {
                 await Task.Delay(150);
-                if (await core.ExecuteScriptAsync("!!document.querySelector('.turn .bubble')?.textContent.includes('CPU')") == "true") {
+                if (await core.ExecuteScriptAsync("!!document.querySelector('.turn .bubble')?.textContent.includes('CPU') && location.hostname==='jarvis.invalid' && !document.querySelector('link[rel=manifest]')") == "true") {
                     Environment.ExitCode = 0;
                     Close();
                     return;
@@ -149,7 +174,8 @@ internal sealed class Jarvis : Form
             }
             break;
         }
-        Failure("WebView2 test failed");
+        Failure("WebView2 test failed " + await core.ExecuteScriptAsync(
+            "JSON.stringify([location.hostname,document.readyState,!!window.chrome?.webview,document.querySelector('.connection')?.className,document.querySelectorAll('.turn').length])"));
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)

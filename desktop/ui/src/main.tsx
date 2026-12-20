@@ -35,7 +35,11 @@ import { active, api, labels, time, useLive } from './data'
 import { useVoice, type Prefs } from './voice'
 
 gsap.registerPlugin(useGSAP)
-const suggestions = ['Sistem durumunu göster', 'Teknoloji haberlerini araştır', 'Ne hatırlıyorsun?']
+const suggestions = [
+  ['system', 'Sistem durumunu göster'],
+  ['settings', 'Windows ayarlarını aç'],
+  ['music', 'Müzik aç'],
+]
 function App() {
   const { state, history, live } = useLive()
   const [panel, open] = useState(''),
@@ -245,7 +249,8 @@ function App() {
             disabled={!state}
           >
             <Cloud />
-            OpenRouter <span>·</span> {state?.configured ? state.model : 'Anahtar ekle'} <ChevronRight />
+            OpenRouter <span>·</span> {state?.configured ? state.model : 'Anahtar ekle'}{' '}
+            <ChevronRight />
           </button>
         </section>
         <section className="panel chat">
@@ -271,12 +276,14 @@ function App() {
             <div className="bubble">Merhaba, bugün sana nasıl yardımcı olabilirim?</div>
             {!jobs.length && (
               <div className="suggestions">
-                {suggestions.map((s) => (
-                  <button disabled={!enabled} key={s} onClick={() => submit(s)}>
-                    {s}
-                    <ChevronRight />
-                  </button>
-                ))}
+                {suggestions
+                  .filter(([tool]) => state?.tools.includes(tool))
+                  .map(([, s]) => (
+                    <button disabled={!enabled} key={s} onClick={() => submit(s)}>
+                      {s}
+                      <ChevronRight />
+                    </button>
+                  ))}
               </div>
             )}
             {[...jobs]
@@ -330,9 +337,12 @@ function App() {
               rows={1}
               ref={field}
               aria-label="Komut"
+              disabled={!enabled}
               value={input}
               onChange={(e) => fill(e.target.value)}
-              placeholder="Bir komut yaz…"
+              placeholder={
+                !live ? 'Bağlanıyor…' : state?.stopped ? 'Acil durdurma etkin' : 'Bir komut yaz…'
+              }
               maxLength={4000}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -411,4 +421,3 @@ function App() {
   )
 }
 createRoot(document.getElementById('root')!).render(<App />)
-if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('/sw.js')
