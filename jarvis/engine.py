@@ -6,6 +6,7 @@ import httpx
 from .folders import Ambiguous, Missing
 from .models import free
 from .planner import plan
+from .screens import Screens
 from .store import ACTIVE
 from .tools import APPROVAL, EXTERNAL, allowed, materialize
 
@@ -18,6 +19,8 @@ class Engine:
         self.task = None
         self.current = None
         self.recycle_grants = {}
+        self.screens = Screens()
+        self.previews = {}
         for job in store.jobs("status='running'", limit=-1):
             if job["inflight"]:
                 job["error"] = "İşlem yarıda kesildi. Sonucu denetleyin, otomatik tekrarlanmadı."
@@ -32,7 +35,7 @@ class Engine:
             raise ValueError("Kuyruk dolu.")
         return self.store.create(text, due, repeat, conversation)
 
-    def control(self, ident, action):
+    def control(self, ident, action, token=None):
         job = self.store.get(ident)
         state = job["status"]
         if action == "cancel" and state in ACTIVE:
@@ -46,6 +49,9 @@ class Engine:
         elif action == "approve" and state == "approval" and not self.store.stopped:
             new = "queued"
             job["ticket"] = materialize(job)
+            if job["ticket"]["tool"] == "vision":
+                self.screens.validate(ident, token)
+                self.previews[ident] = token
             if job["ticket"]["tool"] == "recycle":
                 self.recycle_grants[ident] = time.monotonic() + 60
         else:
@@ -53,6 +59,8 @@ class Engine:
         if new != "queued":
             job.pop("ticket", None)
             self.recycle_grants.pop(ident, None)
+            self.previews.pop(ident, None)
+            self.screens.frames.pop(ident, None)
         if self.task and self.current == ident:
             self.task.cancel()
         self.store.save(job, new, action)
@@ -80,7 +88,7 @@ class Engine:
                     finally:
                         self.task = self.current = None
                     continue
-            await asyncio.sleep(0.2)
+            await asyncio.sleep(0.045)
 
     async def execute(self, ident):
         job = self.store.get(ident)
@@ -112,6 +120,7 @@ class Engine:
                 )
                 if sensitive and (
                     job.pop("ticket", None) != step
+                    or (tool == "vision" and ident not in self.previews)
                     or (tool == "recycle" and time.monotonic() >= self.recycle_grants.pop(ident, 0))
                 ):
                     self.store.save(job, "approval", tool + ".approval")
@@ -120,7 +129,12 @@ class Engine:
                     sensitive or paid or tool in ("memory", "settings", "music", "app", "folder")
                 )
                 self.store.save(job, "running", tool + ".start")
+                if tool == "vision":
+                    step["frame"] = self.screens.take(ident, self.previews.pop(ident))
+                if tool == "overview":
+                    step["ident"] = ident
                 if tool in ("agent", "cloud"):
+                    step["voice"] = bool(job.get("conversation"))
                     step["context"] = self.tools.router.context(job.get("conversation"))
                 try:
                     output = await self.tools.run(step, job["outputs"])
@@ -147,6 +161,8 @@ class Engine:
                 if isinstance(output, list):
                     for item in output:
                         allowed(cfg, item["tool"])
+                        if item["tool"] == "vision":
+                            item["model"] = self.tools.router.select("vision")
                     job["plan"].extend(output)
                     output = "Plan · " + " → ".join(item["tool"] for item in output)
                 job["outputs"].append(output)

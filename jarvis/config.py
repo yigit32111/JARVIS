@@ -24,7 +24,7 @@ class Settings:
     speech: str = field(
         default_factory=lambda: env("TTS_MODEL", "google/gemini-3.8-flash-lite-tts")
     )
-    whisper: str = field(default_factory=lambda: env("STT_MODEL", "openai/whisper-1"))
+    whisper: str = field(default_factory=lambda: env("STT_MODEL", "openai/gpt-4o-transcribe"))
     key: str = field(
         default_factory=lambda: os.getenv("OPENROUTER_API_KEY", "").strip(), repr=False
     )
@@ -34,7 +34,7 @@ class Settings:
         default_factory=lambda: frozenset(
             env(
                 "TOOLS",
-                "system,clock,files,read,write,memory,recall,cloud,voice,report,python,terminal,app,folder,settings,recycle,music,browser,news,github,reminder",
+                "system,overview,vision,clock,files,read,write,memory,recall,cloud,voice,report,python,terminal,app,folder,settings,recycle,music,browser,news,github,reminder",
             ).split(",")
         )
     )

@@ -11,6 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from . import desktop
 from .audio import windows_speech
 from .config import Settings
 from .engine import Engine
@@ -38,6 +39,10 @@ class Preferences(BaseModel):
     model: str = Field(pattern=r"^[a-zA-Z0-9._-]+/[a-zA-Z0-9.:_-]+$", max_length=120)
     context: bool = False
     daily: int | None = Field(default=None, ge=0, le=10000)
+
+
+class Approval(BaseModel):
+    token: str | None = None
 
 
 class LocalSpeech(BaseModel):
@@ -69,6 +74,9 @@ def create_app(cfg: Settings):
         memory = Memory(cfg, store)
         engine = Engine(store, Tools(cfg, memory, metrics))
         router = engine.tools.router
+        router.pool = httpx.AsyncClient(
+            timeout=75, trust_env=False, limits=httpx.Limits(keepalive_expiry=40)
+        )
 
         async def sampler():
             while True:
@@ -83,6 +91,7 @@ def create_app(cfg: Settings):
             for task in workers:
                 task.cancel()
             await asyncio.gather(*workers, return_exceptions=True)
+            await router.pool.aclose()
             store.db.close()
 
     store = engine = metrics = router = memory = None
@@ -112,6 +121,9 @@ def create_app(cfg: Settings):
         jobs = store.snapshot()
         for job in jobs:
             job.pop("ticket", None)
+            local = engine.tools.local.get(job["id"])
+            if local is not None:
+                job["windows"] = local
             if job["status"] == "approval":
                 job["pending"] = materialize(job)
         return dict(
@@ -132,11 +144,11 @@ def create_app(cfg: Settings):
     @app.get("/api/state")
     async def snapshot(since: str = ""):
         # Wait for telemetry or a database change without continually copying history.
-        for _ in range(20):
+        for _ in range(80):
             version = f"{store.db.total_changes}-{metrics.data['time']}"
             if version != since:
                 break
-            await asyncio.sleep(0.2)
+            await asyncio.sleep(0.05)
         return {**state(), "revision": version}
 
     @app.post("/api/verify")
@@ -166,9 +178,23 @@ def create_app(cfg: Settings):
             raise ValueError("En kısa tekrar bir dakika.")
         return {"id": engine.enqueue(cmd.text, cmd.due, cmd.repeat, cmd.conversation)}
 
+    @app.post("/api/screen/{ident}")
+    async def preview(ident: int):
+        allowed(cfg, "vision")
+
+        def pending():
+            job = store.get(ident)
+            if store.stopped or job["status"] != "approval" or materialize(job)["tool"] != "vision":
+                raise ValueError("Ekran analizi isteği geçersiz.")
+
+        pending()
+        image = await desktop.screenshot()
+        pending()
+        return {"token": engine.screens.save(ident, image), "image": image}
+
     @app.post("/api/jobs/{ident}/{action}")
-    async def control(ident: int, action: str):
-        engine.control(ident, action)
+    async def control(ident: int, action: str, approval: Approval | None = None):
+        engine.control(ident, action, approval.token if approval else None)
         return {"ok": True}
 
     @app.post("/api/power/{action}")
@@ -186,6 +212,7 @@ def create_app(cfg: Settings):
     @app.delete("/api/history")
     async def clear():
         store.forget_history()
+        engine.tools.local.items.clear()
         return {"ok": True}
 
     @app.get("/api/memory")
@@ -223,11 +250,18 @@ def create_app(cfg: Settings):
     @app.post("/api/speech")
     async def speech(p: Speech):
         allowed(cfg, "voice")
-        audio, mime = await router.speak(p.text, p.voice)
+        result = await router.speak(p.text, p.voice)
+        if result is None:
+            return {"streamed": True}
+        audio, mime = result
         return Response(audio, media_type=mime)
 
     @app.post("/api/transcribe")
-    async def transcribe(request: Request, lang: Literal["tr", "en"]):
+    async def transcribe(
+        request: Request,
+        lang: Literal["tr", "en"],
+        engine: Literal["default", "whisper", "accurate"] = "default",
+    ):
         allowed(cfg, "voice")
         raw = await request.body()
         try:
@@ -243,6 +277,6 @@ def create_app(cfg: Settings):
                     raise ValueError("Eksik kayıt.")
         except (wave.Error, EOFError):
             return fail("Geçersiz WAV.")
-        return {"text": await router.transcribe(raw, lang)}
+        return {"text": await router.transcribe(raw, lang, engine)}
 
     return app

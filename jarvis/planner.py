@@ -31,6 +31,8 @@ COMMANDS = {
     "mcp": "mcp",
     "bulut": "cloud",
     "ekran": "vision",
+    "pencereler": "overview",
+    "sekmeler": "overview",
     "sor": "cloud",
     "ask": "cloud",
     "rapor": "report",
@@ -93,6 +95,8 @@ def direct(text):
                 or re.match(r"^[a-zA-Z]:[\\/]", arg)
             ):
                 tool = "folder"
+            if key.lower() == "sekmeler":
+                arg = "tabs"
             if tool == "report" and not result:
                 result.append(step("system"))
             result.append(step(tool, arg.strip()))
@@ -111,6 +115,31 @@ def direct(text):
     query = " ".join(text.casefold().replace("i̇", "i").strip(".?! ").split())
     query = query.removeprefix("lütfen ").removesuffix(" lütfen")
     query = re.sub(r" m[ıiuü]s[ıiuü]n(?:[ıiuü]z)?$", "", query)
+    compact = query.replace("ı", "i")
+    if not re.search(r"\b(kapat|sil|temizle|kapatir|açma|durdur|kapatma|close|delete)\b", compact):
+        if compact in (
+            "neler açik",
+            "ne açik",
+            "bilgisayarimda ne açik",
+            "bilgisayarda neler açik",
+            "what's open",
+        ):
+            return [step("overview")]
+        if re.search(r"\b(?:sekme(?:ler)?(?:im|i|imi|de|deki)?|tabs?)\b", compact) and re.search(
+            r"açik|neler|hangi|kaç|listele|göster|say|var|open|list|show|tarayici|chrome|edge|firefox",
+            compact,
+        ):
+            return [step("overview", "tabs")]
+        if re.search(
+            r"\b(?:arka ?plan(?:da|daki)?|arkada|açik olan|pencere\w*|uygulama\w*|program\w*|background|windows open)\b",
+            compact,
+        ) and re.search(r"ne |neler|açik|çaliş|göster|listele|say|var|open|running|what", compact):
+            return [step("overview")]
+        if re.search(r"\b(?:ekran\w*|screen)\b", compact) and re.search(
+            r"analiz|incele|yorumla|açikla|ne var|ne gör|neler|okur|oku\b|anlat|hata|describe|analy[sz]e|what.*on",
+            compact,
+        ):
+            return [step("vision", text)]
     folder = folder_request(text)
     if folder:
         return [step("folder", folder)]

@@ -7,7 +7,7 @@ import time
 import psutil
 
 
-async def process(*args, timeout=5, cwd=None, stdin=None):
+async def process(*args, timeout=5, cwd=None, stdin=None, limit=6000):
     proc = await asyncio.create_subprocess_exec(
         *args,
         cwd=cwd,
@@ -25,7 +25,7 @@ async def process(*args, timeout=5, cwd=None, stdin=None):
             await proc.wait()
     if proc.returncode:
         raise ValueError("İşlem başarısız. Çıkış kodu " + str(proc.returncode))
-    return output[0].decode(errors="replace").strip()[:6000]
+    return output[0].decode("utf-8-sig", errors="replace").strip()[:limit]
 
 
 class Metrics:

@@ -1,7 +1,7 @@
 import asyncio
 from datetime import datetime
 
-from . import connectors, desktop, folders, models, windows
+from . import connectors, desktop, folders, models, overview, windows
 from .store import check_text
 
 APPROVAL = {"browser", "python", "write", "terminal", "vision", "mcp", "mail", "recycle"}
@@ -24,6 +24,7 @@ def materialize(job):
 class Tools:
     def __init__(self, cfg, memory, metrics):
         self.cfg, self.memory, self.metrics = cfg, memory, metrics
+        self.local = overview.LocalResults()
         self.router = models.Router(cfg, memory.store)
 
     async def run(self, step, outputs):
@@ -32,6 +33,9 @@ class Tools:
         allowed(cfg, tool)
         folder = cfg.workspace
         match tool:
+            case "overview":
+                result, details = await overview.inspect(arg)
+                self.local.put(step["ident"], details)
             case "system":
                 result = self.metrics.report()
             case "clock":
@@ -86,14 +90,18 @@ class Tools:
                 result = await self.router.chat(step["model"], arg, context=step.get("context", ""))
             case "agent":
                 proposal = await self.router.chat(
-                    step["model"], arg, planning=True, context=step.get("context", "")
+                    step["model"],
+                    arg,
+                    planning=True,
+                    context=step.get("context", ""),
+                    voice=step.get("voice", False),
                 )
                 if proposal.steps:
                     return [s.model_dump() for s in proposal.steps]
                 result = proposal.answer
             case "vision":
                 result = await self.router.chat(
-                    step["model"], arg or "Ekranı açıkla", image=await desktop.screenshot()
+                    step["model"], arg or "Ekranı açıkla", image=step["frame"]
                 )
             case "generate":
                 result = await self.router.chat(

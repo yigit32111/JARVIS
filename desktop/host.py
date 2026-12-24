@@ -13,6 +13,7 @@ import httpx
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jarvis.api import create_app
 from jarvis.config import Settings
+from jarvis.streaming import sink
 
 MAX_LINE = 1_600_000
 
@@ -54,17 +55,31 @@ async def serve(cfg):
         pending = set()
         writer = asyncio.Lock()
 
+        async def send(reply):
+            line = json.dumps(reply, ensure_ascii=True, separators=(",", ":")) + "\n"
+            async with writer:
+                await asyncio.to_thread(sys.stdout.write, line)
+                await asyncio.to_thread(sys.stdout.flush)
+
         async def handle(message):
+            async def chunk(data, rate):
+                await send(
+                    {
+                        "id": message["id"],
+                        "pcm": base64.b64encode(data).decode("ascii"),
+                        "rate": rate,
+                    }
+                )
+
+            if message.get("path") == "speech" and message.get("stream") is True:
+                sink.set(chunk)
             try:
                 reply = await dispatch(client, message)
             except Exception:
                 # Never echo the input, credentials, or provider errors back into logs.
                 reply = {"error": "Masaüstü işlemi tamamlanamadı."}
             reply["id"] = message["id"]
-            line = json.dumps(reply, ensure_ascii=True, separators=(",", ":")) + "\n"
-            async with writer:
-                await asyncio.to_thread(sys.stdout.write, line)
-                await asyncio.to_thread(sys.stdout.flush)
+            await send(reply)
 
         print("JARVIS_READY", flush=True)
         try:
