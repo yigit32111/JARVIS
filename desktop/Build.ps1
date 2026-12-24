@@ -24,7 +24,7 @@ function Get-VerifiedPackage([string]$Name, [string]$Version, [string]$Hash) {
 $inno = Get-VerifiedPackage 'tools.innosetup' '6.7.3' 'F780898E402FF80612CC8D9FCB8C6E02932BD1CB4C900FFDAA31F9341CFB49F4'
 $sdk = Get-VerifiedPackage 'microsoft.web.webview2' '1.0.4402.50' 'CE932A5FC2E49A050839434EEC3D31F8FF0B7CB8E2FFCC79CB541B256F4B1F2B'
 $py = Get-VerifiedPackage 'python' '3.12.10' '0EB85C2DFCCCCF1B17352DE4C397F69194035B7D37149EACC16F1147D93DE3B8'
-$version='0.5.1'
+$version='0.5.2'
 if (-not $SkipUiBuild) {
     $env:NODE_USE_SYSTEM_CA='1'
     npm.cmd --prefix desktop/ui ci --no-fund --no-audit --cache .cache/npm-ca

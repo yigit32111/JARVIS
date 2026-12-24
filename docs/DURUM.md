@@ -1,6 +1,12 @@
-# JARVIS 0.5.1 · Windows x64 ön sürümü
+# JARVIS 0.5.2 · Windows x64 ön sürümü
 
-Küçültülen pencere artık görev çubuğunda kalır. Bildirim simgesine bir kez tıklamak veya kısayolu yeniden çalıştırmak aynı pencereyi geri getirir. Pencere büyütülmüşse bu durum korunur.
+Bu sürüm Windows’ta OpenRouter bağlantısı kurulurken yaşanan sertifika hatasını giderir. Gönderilmeden kesilen yeni bağlantı denemeleri günlük çağrı sınırından düşmez. Önceki sürümün sayaçları değişmez.
+
+## 0.5.2 test sonuçları
+
+- 113 Python testi ve Ruff denetimi geçti. İsteğe bağlı Docker testi atlandı. Yedi yeni test ortak bağlantı ayarlarını, sertifika hatalarını ve çağrı sayacını kapsıyor.
+- TypeScript ve Windows paket derlemesi geçti. 0.5.1 üzerine güncelleme yapıldı. Kurulumdan önce ve sonra ayrı profilde pencere, WebView2 ve sistem komutu testleri geçti. Paket imzasızdır.
+- Kurulu uygulamanın Python istemcisi canlı anahtar kontrolünü geçti. [OpenRouter ücretsiz yönlendiricisi](https://openrouter.ai/openrouter/free) üzerinden geçmiş eklenmeden “Selam” mesajına yanıt alındı. Yerel ücretli çağrı sayacı değişmedi. Ücretli model, konuşma tanıma ve seslendirme bu sürümde canlı denenmedi.
 
 ## 0.5.1 test sonuçları
 
@@ -20,7 +26,7 @@ Küçültülen pencere artık görev çubuğunda kalır. Bildirim simgesine bir 
 
 | Aşama | Uygulanan kapsam | Henüz doğrulanmayan veya eksik |
 | --- | --- | --- |
-| Alpha 1 | OpenRouter yapılandırılmış planı, komut çözümü, araç sonuçları, sınırlı yeniden deneme | Gerçek anahtarla model yanıtları, karmaşık görevlerde yeniden planlama ve bağımsız doğruluk denetimi |
+| Alpha 1 | OpenRouter yapılandırılmış planı, komut çözümü, araç sonuçları, sınırlı yeniden deneme | Ücretli sohbet modeli, karmaşık görevlerde yeniden planlama ve bağımsız doğruluk denetimi |
 | Alpha 2 | Sıralı sesli sohbet, GPT-4o Transcribe veya Whisper istekleri, Gemini TTS, Windows cihaz sesi, F4, “Hey Jarvis” | Fiziksel hoparlör ve mikrofon, uyandırma doğruluğu, sürekli çift yönlü akış. Konuşma tanıma kaydın sonunda çalışır. Gerçek ortamda yankı ve kelime doğruluğu ölçülmedi. |
 | Alpha 3 | Klasör açma, sınırlı dosya, uygulama, tarayıcı, ekran, terminal ve Docker araçları | Gerçek ekran gönderimi ve uygulama açma denenmedi. GitHub yalnızca açık depo commitlerini okur. Genel tarayıcı otomasyonu ve GitHub yazma yok. |
 | Alpha 4 | Şifreli notlar, tercihler, geçmiş, sözcük ve vektör arama | Gerçek embedding sonuçları, geniş veri kümesi ve yedek geri yükleme sınanmadı. |

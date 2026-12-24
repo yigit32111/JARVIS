@@ -1,6 +1,6 @@
 # JARVIS · Windows
 
-[Windows x64 Setup indir](https://github.com/yigit32111/JARVIS/releases/download/v0.5.1/JARVIS-Setup-0.5.1-x64.exe) · [Kurulum ve güncelleme](docs/MASAUSTU.md) · [Sürüm notları](docs/DURUM.md)
+[Windows x64 Setup indir](https://github.com/yigit32111/JARVIS/releases/download/v0.5.2/JARVIS-Setup-0.5.2-x64.exe) · [Kurulum ve güncelleme](docs/MASAUSTU.md) · [Sürüm notları](docs/DURUM.md)
 
 JARVIS Türkçe ve İngilizce çalışan bir Windows masaüstü asistanıdır. Görev planlar, sistem ölçümlerini gösterir, hafızayı yönetir ve izinli araçları çalıştırır. Arayüz ve Python çekirdeği kurulum paketine dahildir. Uygulama kendi penceresinde açılır ve ağ portu dinlemez.
 
