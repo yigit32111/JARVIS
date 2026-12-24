@@ -6,6 +6,7 @@ import httpx
 from .folders import Ambiguous, Missing
 from .models import free
 from .planner import plan
+from .router_http import connection_error
 from .screens import Screens
 from .store import ACTIVE
 from .tools import APPROVAL, EXTERNAL, allowed, materialize
@@ -189,7 +190,7 @@ class Engine:
             elif type(exc) in (ValueError, Missing) and tool not in ("mcp", "mail"):
                 error = str(exc)[:240]
             elif transient and tool in ("agent", "cloud", "generate", "vision"):
-                error = "OpenRouter bağlantısı kurulamadı."
+                error = connection_error(exc)
             else:
                 error = f"{tool}: {type(exc).__name__}. Yapılandırmayı ve bağlantıyı kontrol edin."
             job["error"] = error

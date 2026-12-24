@@ -17,6 +17,7 @@ from .config import Settings
 from .engine import Engine
 from .memory import Memory
 from .metrics import Metrics
+from .router_http import connection_error, openrouter_client
 from .store import Store
 from .tools import Tools, allowed, materialize
 
@@ -74,9 +75,7 @@ def create_app(cfg: Settings):
         memory = Memory(cfg, store)
         engine = Engine(store, Tools(cfg, memory, metrics))
         router = engine.tools.router
-        router.pool = httpx.AsyncClient(
-            timeout=75, trust_env=False, limits=httpx.Limits(keepalive_expiry=40)
-        )
+        router.pool = openrouter_client()
 
         async def sampler():
             while True:
@@ -115,6 +114,8 @@ def create_app(cfg: Settings):
 
     @app.exception_handler(httpx.HTTPError)
     async def remote(request, exc):
+        if isinstance(exc, httpx.TransportError):
+            return fail(connection_error(exc), 502)
         return fail("Sağlayıcıya bağlanılamadı.", 502)
 
     def state():

@@ -1,7 +1,6 @@
 import base64
 import json
 import re
-import ssl
 from contextlib import asynccontextmanager
 from datetime import date
 from typing import Literal
@@ -10,6 +9,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from .audio import speech_audio
+from .router_http import openrouter_client
 from .store import check_text
 from .streaming import sink, stream_pcm
 
@@ -60,9 +60,7 @@ class Router:
         if self.pool is not None:
             yield self.pool
         else:
-            async with httpx.AsyncClient(
-                timeout=75, trust_env=False, verify=ssl.create_default_context()
-            ) as client:
+            async with openrouter_client() as client:
                 yield client
 
     @property
@@ -86,8 +84,8 @@ class Router:
             return self.cfg.daily
         return self.store.setting("daily", self.cfg.daily)
 
-    def count(self):
-        key = "paid." + date.today().isoformat()
+    def count(self, key=None):
+        key = key or "paid." + date.today().isoformat()
         row = self.store.db.execute("SELECT value FROM flags WHERE name=?", (key,)).fetchone()
         return row[0] if row else 0
 
@@ -96,11 +94,11 @@ class Router:
             raise ValueError("Önce anahtarı kaydedin.")
         if self.store.stopped:
             raise ValueError("Acil durdurma etkin.")
-        async with httpx.AsyncClient(
-            timeout=12, trust_env=False, verify=ssl.create_default_context()
-        ) as client:
+        async with self.connection() as client:
             res = await client.get(
-                "https://openrouter.ai/api/v1/key", headers={"Authorization": "Bearer " + self.key}
+                "https://openrouter.ai/api/v1/key",
+                headers={"Authorization": "Bearer " + self.key},
+                timeout=12,
             )
             if not res.is_success:
                 raise ValueError("OpenRouter anahtarı doğrulanamadı. HTTP " + str(res.status_code))
@@ -112,14 +110,25 @@ class Router:
             raise ValueError("Ayarlar bölümünden OpenRouter API anahtarı ekleyin.")
         if self.store.stopped:
             raise ValueError("Acil durdurma etkin.")
+        daily_key = "paid." + date.today().isoformat()
         if paid:
-            if self.count() >= self.daily:
+            used = self.count(daily_key)
+            if used >= self.daily:
                 raise ValueError("Günlük ücretli çağrı sınırı doldu.")
-            self.store.db.execute(
-                "INSERT OR REPLACE INTO flags VALUES(?,?)",
-                ("paid." + date.today().isoformat(), self.count() + 1),
-            )
+            self.store.db.execute("INSERT OR REPLACE INTO flags VALUES(?,?)", (daily_key, used + 1))
         self.store.log(0, ("paid." if paid else "free.") + path)
+        try:
+            return await self._send(path, body)
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
+            # No HTTP request was sent. Never refund ambiguous write/read errors.
+            if paid:
+                self.store.db.execute(
+                    "UPDATE flags SET value=value-1 WHERE name=? AND value>0", (daily_key,)
+                )
+            self.store.log(0, path + ".unsent")
+            raise
+
+    async def _send(self, path, body):
         async with self.connection() as client:
             url = "https://openrouter.ai/api/v1/" + path
             headers = {"Authorization": "Bearer " + self.key, "X-Title": "JARVIS"}
