@@ -4,11 +4,17 @@ JARVIS.exe bir WinForms penceresi, WebView2 arayüzü ve bir Python alt süreci 
 
 1. WebView2 paket içindeki ui dizinini sanal jarvis.invalid adına eşler. Bu ad dışarıdan erişilemez. Masaüstü kabuğu yalnızca kendi index.html belgesinden gelen mesajları kabul eder.
 2. JSON mesajları işletim sisteminin alt süreç giriş ve çıkış akışlarıyla taşınır. Python, FastAPI rotalarını httpx ASGITransport ile bellekte çağırır. HTTP sunucusu başlatılmaz. Yanıt kimliği her mesajı kendi isteğiyle eşleştirir. Görev veya ölçüm değiştiğinde arayüz güncellenir. Ses verileri bu kanalda Base64 biçiminde taşınır.
-3. planner.py önce /komut ve kısa niyet kalıplarını çözer. Serbest metin OpenRouter’a gider. Yapılandırılmış yanıttaki en fazla dört araç Pydantic izin listesiyle doğrulanır. Model kabuk, dosya yazma, e-posta, ekran, MCP veya Python adımı üretemez. Araç sonuçları yeni talimat olarak yorumlanmaz.
+3. planner.py önce /komut ve kısa niyet kalıplarını çözer. Serbest metin OpenRouter’a gider. Yapılandırılmış yanıttaki en fazla dört araç Pydantic izin listesiyle doğrulanır. Model kabuk, dosya yazma, e-posta, MCP veya Python adımı üretemez. Ekran analizi önerebilir. Kare yakalama ve gönderme kararları kullanıcıya aittir. Araç sonuçları yeni talimat olarak yorumlanmaz.
 4. engine.py her adımı yetki kontrolünden geçirir. Onay yalnızca sıradaki adımla eşleşir. /kod çıktısı yazılacak dosyanın önizlemesine dönüşür. Ağ kesintisinde uygun adım bir kez tekrarlanır. Ücretli veya etkisi belirsiz adım yeniden oynatılmaz.
 5. SQLite WAL kipindedir. Durum, sıra zamanı ve içeriksiz denetim olayları açık, görev gövdesi, hafıza, vektör ve anahtarlar Fernet ile şifrelidir. Windows’ta kasa anahtarını [DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata) korur. Çalışma dosyaları düz metindir.
 6. Kuyrukta queued, running, approval, paused, done, failed ve cancelled durumları bulunur. Bir sonraki tekrar başarılı görevle aynı işlemde kaydedilir. Duraklatma ve iptal desteklenir. Dış etkisi başlamış işlemi durdurmak geri alma sağlamaz.
 7. Sesli sohbette her görüşmeye ayrı bir kimlik atanır. Son üç uygun sohbet turu aynı görüşmede bağlam sağlar. Genel bağlam ayarı açılırsa önceki sohbetler ve dört tercih de paylaşılabilir. Not araması yerel sözcük eşleştirmesidir. Anlamsal arama ayrı onayla OpenRouter embeddings çağrısı yapar, en yeni 32 kayıt için vektörleri saklar ve kosinüs benzerliği kullanır. Hafızadan silme sohbet kopyalarını temizlemez. Geçmiş ayrıca silinebilir.
+
+## Görsel bağlam
+
+- Inspector.cs istek geldiğinde pencereleri sayar. Tarayıcı sekmelerini UI Automation TabItem üzerinden alır, web belgesini ve metin alanlarını atlar. Tarayıcı profili, çerezler ve geçmiş kullanılmaz. Tarama süre ve öğe sayısıyla sınırlıdır. İşlem grupları mevcut Windows oturumunda erişilebilen sistem dışı uygulamalardan derlenir.
+- overview.py son beş listeyi en fazla üç dakika arayüzde gösterir. Uygulama adları ve sekme başlıkları görev çıktısına eklenmez. Sadece sayısal özet geçmişte kalır.
+- screens.py son ekran önizlemesini göreve ve tek kullanımlık rastgele değere bağlar. Süresi dolmuş, yenilenmiş veya reddedilmiş kare gönderilmez. Ham görüntü veritabanına yazılmaz. OpenRouter görüntüyü ayrı onayla alır.
 
 ## Araç sınırları
 
@@ -24,7 +30,7 @@ JARVIS.exe bir WinForms penceresi, WebView2 arayüzü ve bir Python alt süreci 
 
 ## Sağlayıcı
 
-OpenRouter [yapılandırılmış yanıt](https://openrouter.ai/docs/guides/features/structured-outputs), [ses API’leri](https://openrouter.ai/blog/announcements/announcing-audio-apis/) ve [Whisper](https://openrouter.ai/blog/tutorials/transcription-on-openrouter/) arayüzlerini kullanır. Kaydedilen ses 16 kHz tek kanallı WAV, Gemini TTS yanıtı PCM olarak istenir ve WAV kapsayıcısına yazılır. MP3 döndüren modeller de desteklenir. Cihaz sesi Windows’un yüklü seslerini kullanır. Tarayıcıdaki yedek yol yalnızca yerel sesleri seçer. Ses dosyaları kalıcı olarak saklanmaz. Transkript gönderilen görev metni olarak saklanır. Başarısız ücretli çağrılar da güvenli tarafta kalmak için günlük sayacı tüketir.
+OpenRouter [yapılandırılmış yanıt](https://openrouter.ai/docs/guides/features/structured-outputs), [ses API’leri](https://openrouter.ai/blog/announcements/announcing-audio-apis/) ve [konuşma tanıma](https://openrouter.ai/blog/tutorials/transcription-on-openrouter/) arayüzlerini kullanır. Kaydedilen ses 16 kHz tek kanallı WAV, Gemini TTS yanıtı PCM olarak istenir. streaming.py desteklenen tek kanallı PCM yanıtını aynı istek kimliği üzerinden 4096 baytlık parçalarda iletir. stream.ts oynatmayı tarayıcının ses saatine göre sıraya koyar. Diğer ses yanıtları önce tamamlanır. MP3 döndüren modeller de desteklenir. Cihaz sesi Windows’un yüklü seslerini kullanır. Tarayıcıdaki yedek yol yalnızca yerel sesleri seçer. Ses dosyaları kalıcı olarak saklanmaz. Transkript gönderilen görev metni olarak saklanır. Başarısız ücretli çağrılar da güvenli tarafta kalmak için günlük sayacı tüketir.
 
 
 ## Kaynak düzeni
@@ -33,5 +39,5 @@ OpenRouter [yapılandırılmış yanıt](https://openrouter.ai/docs/guides/featu
 - engine.py, planner.py, tools.py yürütmeyi ve izinleri yönetir.
 - models.py, connectors.py, desktop.py, windows.py, folders.py sağlayıcıları ve araçları içerir.
 - store.py, vault.py, memory.py veriyi korur. metrics.py ölçüm yapar.
-- desktop/ui/src altında Core ve Telemetry görselleştirmeyi, Panels ve main kontrolleri, voice, record, turn ve sound ses işlemlerini, data masaüstü mesajlarını yönetir.
+- desktop/ui/src altında Core ve Telemetry görselleştirmeyi, Panels ve main kontrolleri, voice, record, interrupt, stream, turn ve sound ses işlemlerini, data masaüstü mesajlarını yönetir.
 - Yeni bir araç için önce izin ve onay kararını belirle. Uygulamasını tools.py üzerinden bağla, planner.py içinde açık komut ekle, olumsuz ve olumlu senaryoları test et.

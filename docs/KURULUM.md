@@ -17,11 +17,13 @@ Ayar ekranında girilen anahtar masaüstü profilinde şifrelenir. Alternatif ol
 | JARVIS_TOOLS | Virgülle ayrılan izin listesi. İsteğe bağlı araç adlarını mevcut listenin sonuna ekle. Yeniden başlat. |
 | JARVIS_VAULT_KEY | İlk başlatmadan önce sağlanabilen Fernet anahtarı. Sonradan değiştirmek eski veriyi erişilemez yapar. |
 
-Windows komutlarının izinleri `settings`, `music`, `folder` ve `recycle` adlarıyla ayrı ayrı yönetilir. Dördü de varsayılan listede açıktır. Eski bir JARVIS_TOOLS listen varsa kullanmak istediklerini ekle. Bu komutları yazıyla vermek için API anahtarı gerekmez. Sesli girişte Whisper için anahtar gerekir. Bir görüşme turunda Whisper, ücretli sohbet modeli ve bulut sesi ayrı ayrı sayılır. Cihaz sesi ile ücretsiz model kullanırsan her turda yalnızca Whisper için ücretli çağrı yapılır.
+Windows izinlerini `settings`, `music`, `folder`, `recycle`, `overview` ve `vision` ile ayrı ayrı yönetebilirsin. Özel bir JARVIS_TOOLS listesi kullanıyorsan pencere ve sekmeler için overview, ekran analizi için vision ekle. Görüntü analizi, mikrofon ve bulut seslendirmesi OpenRouter anahtarı gerektirir. Ses tanıma, ücretli model ve bulut sesi ayrı ayrı sayılır.
+
+- JARVIS_STT_MODEL, Varsayılan seçiliyken kullanılan konuşma tanıma modelidir. Başlangıç değeri openai/gpt-4o-transcribe.
+- JARVIS_VISION_MODEL, ekran analizi için kullanılan görüntü destekli modeldir. Başlangıç değeri openrouter/free. Model uygun değilse görüntü girişini destekleyen bir model seç.
 
 Aşağıdaki isteğe bağlı araçlar varsayılan olarak kapalıdır.
 
-- vision ile /ekran Bu pencereyi özetle komutu, onay sonrası ana ekranın tek karesini JARVIS_VISION_MODEL modeline gönderir.
 - mail ile /posta komutu okunmamış en fazla sekiz ileti konusunu listeler. JARVIS_IMAP_HOST, JARVIS_IMAP_USER, JARVIS_IMAP_PASSWORD gerekir. Planlanırsa her çalıştırmada onay bekler.
 - mcp için JARVIS_MCP_URL örneği http://127.0.0.1:9000/mcp ve JARVIS_MCP_TOOLS örneği lookup. Kullanım /mcp lookup {"query":"örnek"}. Yalnızca güvendiğin sunuculara izin ver. Araç sunucusu kendi yetkileriyle çalışır.
 

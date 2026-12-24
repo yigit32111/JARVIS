@@ -1,21 +1,21 @@
-# JARVIS 0.4.0 · Windows x64 ön sürümü
+# JARVIS 0.5.0 · Windows x64 ön sürümü
 
-Normal yazışma, Whisper ve seslendirme ayrı onay gerektirmiyor. Sesli sohbet konuşma sonunu algılıyor ve yanıtı okuduktan sonra dinlemeye devam ediyor. Windows klasörleri ad veya tam yolla açılabiliyor. Serbest anlatımda OpenRouter planı da klasör, ayarlar ve müzik araçlarını seçebiliyor. Günlük ücretli çağrı sınırını Ayarlar’dan değiştirebilirsin.
+Sekmeler ve arka plan işlemleri yerel olarak listeleniyor. Görsel analiz için kullanıcı önizlemeyi seçip onaylıyor. Konuşma tanıma, akış halinde PCM oynatma ve söz kesme yenilendi.
 
 ## Test sonuçları
 
-- Python tarafında 90 test ve Ruff denetimi geçti. Docker Desktop çalışmadığı için isteğe bağlı konteyner testi atlandı. Starlette test istemcisinin httpx kullanımı için bir uyarı var.
-- TypeScript ve üretim derlemesi, yedi Vitest testi ve Edge’de yedi senaryo geçti. Edge senaryolarının tamamı iki kez çalıştırıldı. Ekran boyutları, komut gönderimi, onay ve ret, duraklatma, acil durdurma, hafıza, Windows cihaz sesi, aynı adlı klasörler arasında seçim, günlük sınırı kaydetme, sentetik mikrofonla otomatik turlar, sesli bitirme, mikrofonun serbest bırakılması ve F4 kesmesi kontrol edildi.
+- Python tarafında 106 test ve Ruff denetimi geçti. Docker Desktop çalışmadığı için isteğe bağlı konteyner testi atlandı. Starlette test istemcisinin httpx kullanımı için bir uyarı var.
+- TypeScript ve üretim derlemesi, dokuz Vitest testi ve dokuz Edge senaryosu geçti. Sekme kartları, önizleme, sesli görüşme, otomatik duraklama, F4, Windows sesi ve IPC üzerinden 12 parçalı PCM akışı kontrol edildi.
 - Kurulum için hazırlanan gerçek JARVIS.exe ayrı test profilinde WebView2 arayüzünü açıp sistem komutuyla CPU verisi aldı. Mevcut kurulumun üzerine yükleme ve başka bilgisayarda kurulum sınanmadı. Paket imzasızdır.
-- Gerçek proje klasörü adıyla bulundu. Paketlenmiş Python çekirdeği Setup klasörünü açma isteğini Windows’a başarıyla iletti. Müzik oynatma ve kalıcı silme çağrıları testlerde taklit edildi. Gerçek dosya silinmedi.
-- Daha önce onaylı tek OpenRouter Charon çağrısıyla 24 kHz WAV elde edildi. Bu sürümde ücretli çağrı tekrarlanmadı. Whisper ve bulut sesi arayüz testlerinde sağlayıcı yanıtları taklit edildi.
+- Paketin gerçek Windows okuyucusu 7 uygulama, 8 pencere, 2 sekme ve 23 arka plan işlem grubu tespit etti. İçerik kaydedilmedi. Ekran önizlemesi ve onay denetimi sahte verilerle sınandı.
+- Daha önce onaylı tek OpenRouter Charon çağrısıyla 24 kHz WAV elde edildi. Bu sürümde ücretli çağrı tekrarlanmadı. Konuşma tanıma ve bulut sesi arayüz testlerinde sağlayıcı yanıtları taklit edildi.
 
 ## Aşamalar ve kalan işler
 
 | Aşama | Uygulanan kapsam | Henüz doğrulanmayan veya eksik |
 | --- | --- | --- |
 | Alpha 1 | OpenRouter yapılandırılmış planı, komut çözümü, araç sonuçları, sınırlı yeniden deneme | Gerçek anahtarla model yanıtları, karmaşık görevlerde yeniden planlama ve bağımsız doğruluk denetimi |
-| Alpha 2 | Sıralı sesli sohbet, Whisper istekleri, Gemini TTS, Windows cihaz sesi, F4, “Hey Jarvis” | Fiziksel hoparlör ve mikrofon, uyandırma doğruluğu, sürekli çift yönlü akış. Whisper kaydın sonunda çalışır. |
+| Alpha 2 | Sıralı sesli sohbet, GPT-4o Transcribe veya Whisper istekleri, Gemini TTS, Windows cihaz sesi, F4, “Hey Jarvis” | Fiziksel hoparlör ve mikrofon, uyandırma doğruluğu, sürekli çift yönlü akış. Konuşma tanıma kaydın sonunda çalışır. Gerçek ortamda yankı ve kelime doğruluğu ölçülmedi. |
 | Alpha 3 | Klasör açma, sınırlı dosya, uygulama, tarayıcı, ekran, terminal ve Docker araçları | Gerçek ekran gönderimi ve uygulama açma denenmedi. GitHub yalnızca açık depo commitlerini okur. Genel tarayıcı otomasyonu ve GitHub yazma yok. |
 | Alpha 4 | Şifreli notlar, tercihler, geçmiş, sözcük ve vektör arama | Gerçek embedding sonuçları, geniş veri kümesi ve yedek geri yükleme sınanmadı. |
 | Beta 1 | Kalıcı tek işçi, tekrar, rapor, duraklatma, iptal ve devam | IMAP, gerçek MCP sunucusu, canlı RSS ve GitHub çağrıları sınanmadı. Posta her defasında onay gerektirir. İşletim sistemi bildirimi ve kendiliğinden başlatma yok. |

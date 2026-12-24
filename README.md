@@ -1,6 +1,6 @@
 # JARVIS · Windows
 
-[Windows x64 Setup indir](https://github.com/yigit32111/JARVIS/releases/download/v0.4.0/JARVIS-Setup-0.4.0-x64.exe) · [Kurulum ve güncelleme](docs/MASAUSTU.md) · [Sürüm notları](docs/DURUM.md)
+[Windows x64 Setup indir](https://github.com/yigit32111/JARVIS/releases/download/v0.5.0/JARVIS-Setup-0.5.0-x64.exe) · [Kurulum ve güncelleme](docs/MASAUSTU.md) · [Sürüm notları](docs/DURUM.md)
 
 JARVIS Türkçe ve İngilizce çalışan bir Windows masaüstü asistanıdır. Görev planlar, sistem ölçümlerini gösterir, hafızayı yönetir ve izinli araçları çalıştırır. Arayüz ve Python çekirdeği kurulum paketine dahildir. Uygulama kendi penceresinde açılır ve ağ portu dinlemez.
 
@@ -8,7 +8,7 @@ JARVIS Türkçe ve İngilizce çalışan bir Windows masaüstü asistanıdır. G
 
 1. Setup dosyasını çalıştır. Başlat menüsünden **JARVIS**’i aç.
 2. **Ayarlar → Ses kaynağı → Cihaz sesi → Sesi dene** ile Türkçe okumayı kontrol et.
-3. Bulut sohbeti, Whisper veya OpenRouter seslendirmesi için [OpenRouter anahtarını](https://openrouter.ai/settings/keys) Ayarlar’dan kaydet. Anahtarı sohbete yazma.
+3. Bulut sohbeti, konuşma tanıma veya OpenRouter seslendirmesi için [OpenRouter anahtarını](https://openrouter.ai/settings/keys) Ayarlar’dan kaydet. Anahtarı sohbete yazma.
 
 [Araç ayarları](docs/KURULUM.md) · [Mimari ve güvenlik](docs/MIMARI.md)
 
@@ -16,6 +16,9 @@ JARVIS Türkçe ve İngilizce çalışan bir Windows masaüstü asistanıdır. G
 
 | İstek | Davranış |
 | --- | --- |
+| Arka planda ne açık? | Açık uygulamaları, küçültülmüş pencereleri, tarayıcı sekmelerini ve arka plandaki işlem gruplarını gösterir. |
+| Hangi sekmeler açık? | Windows erişilebilirlik arayüzünün gösterdiği sekme başlıklarını listeler. |
+| Ekrandaki hatayı açıkla | Önizleme almanı ister. Onayladığın kareyi OpenRouter ile inceler. |
 | Sistem durumunu göster | Gerçek CPU, RAM, disk, pil ve varsa NVIDIA GPU verisini alır. |
 | Ayarları aç | Windows Ayarları’nı açar. Ses, ekran, Bluetooth ve Wi-Fi sayfalarını da isteyebilirsin. |
 | Çöp kutusunu temizle | Tüm sürücülerdeki Geri Dönüşüm Kutusu’nu kalıcı olarak boşaltmadan önce tek seferlik onay ister. |
@@ -47,11 +50,19 @@ Shift+Enter ile alt satıra geç. Aşağıdaki örnek iki aracı sırasıyla ça
 /rapor
 ```
 
+## Pencereler ve ekran
+
+Sohbetin üstündeki **Pencereler ve sekmeler** düğmesi anlık listeyi yeniler. Tarayıcılar, özellikle küçültülmüş pencerelerde, bütün sekmeleri göstermeyebilir. Liste yerel olarak üç dakika görüntülenir. Gerekirse tarayıcıyı geri yükleyip tekrar dene. Başlıklar bulut sesine gönderilmez. JARVIS bu yanıtı Windows cihaz sesiyle okur.
+
+**Ekran analizi** düğmesine bas veya neyi incelememi istediğini yaz. **Önizleme al** düğmesine basıp üç saniye içinde ana ekrandaki hedef pencereye geç. JARVIS’e dönüp görüntüyü büyüterek kontrol et. Hassas bilgi varsa reddet veya yeniden yakala. **Bu kareyi gönder ve analiz et** yalnızca son önizlemeyi gönderir. Ekran önizlemesi 90 saniye geçerlidir. Analiz yanıtı sohbet geçmişine kaydedilir.
+
 ## Sesli sohbet
 
-**Sesli sohbet** düğmesine bas. Windows mikrofon izni isterse ilk kullanımda izin ver. Konuşman durduktan yaklaşık 0,9 saniye sonra kayıt Whisper’a gider. JARVIS yanıtı seçilen sesle okur, ardından tekrar dinler. Görüşme sırasında her tur için ayrıca tıklaman gerekmez. JARVIS konuşurken araya girmek için ortadaki mikrofona bas.
+**Sesli sohbet** düğmesine bas. Windows mikrofon izni isterse ilk kullanımda izin ver. Sesli sohbette yaklaşık 0,56 saniyelik sessizlikten sonra kayıt OpenRouter’a gider. Yanıt okununca uygulama tekrar dinler. Yankı engelleme destekleniyorsa araya girerek veya mikrofona basarak JARVIS’i susturabilirsin. Kendi sesini duyup kesiliyorsa kulaklık kullan veya Ayarlar’dan otomatik söz kesmeyi kapat.
 
-- Görüşmeyi **F4**, **Görüşmeyi bitir** düğmesi veya dinleme sırasında “Görüşmeyi bitir” diyerek sonlandır. Sözlü bitiş komutu da Whisper ile çözümlenir. F4 kaydı göndermeden keser. Önceden gönderilen çağrıları geri almaz.
+Varsayılan tanıma modeli [GPT-4o Transcribe](https://openrouter.ai/openai/gpt-4o-transcribe). Ayarlar → Konuşma tanıma bölümünden Whisper 1 de seçebilirsin. Kayıtlar konuşma turunun sonunda iletilir. Desteklenen PCM ses yanıtları parça parça oynatılır. Ağ ve model gecikmesi değişir.
+
+- Görüşmeyi **F4**, **Görüşmeyi bitir** düğmesi veya dinleme sırasında “Görüşmeyi bitir” diyerek sonlandır. Sözlü bitiş komutu da seçili model ile çözümlenir. F4 kaydı göndermeden keser. Önceden gönderilen çağrıları geri almaz.
 - Yaklaşık 29 saniye boyunca konuşma algılanmazsa sesli sohbet sonlanır. Pencere gizlendiğinde, bir panel açıldığında veya riskli bir adım onaya gittiğinde de görüşme durur.
 - Tek komut için mikrofon düğmesine veya F4’e bas. Düğmeye tekrar basarsan kayıt gönderilir. Otomatik okumayı hoparlör simgesinden açabilirsin. Sesli sohbet bu ayardan bağımsız olarak yanıtları okur.
 - Desteklenen WebView2 sürümlerinde dalga simgesi “Hey Jarvis” modunu açar. Bu mod ayrı bir konuşma tanıma servisi kullanabilir.
