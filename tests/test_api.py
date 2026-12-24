@@ -59,17 +59,46 @@ def test_voice(client, monkeypatch):
         return {"text": "Merhaba"}
 
     monkeypatch.setattr(Router, "post", post)
-    assert client.post("/api/speech", json={"text": "ok"}).status_code == 422
-    response = client.post("/api/speech", json={"text": "ok", "approved": True})
+    assert client.post("/api/semantic", json={"text": "ok"}).status_code == 422
+    response = client.post("/api/speech", json={"text": "ok"})
     assert response.content == b"RIFF" and response.headers["content-type"] == "audio/wav"
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wav:
         wav.setparams((1, 2, 16000, 0, "NONE", ""))
         wav.writeframes(bytes(4800))
     assert (
-        client.post("/api/transcribe?lang=tr&approved=yes", content=buf.getvalue()).json()["text"]
-        == "Merhaba"
+        client.post("/api/transcribe?lang=tr", content=buf.getvalue()).json()["text"] == "Merhaba"
     )
+
+
+def test_limit(client, monkeypatch):
+    if client.get("/api/state").json()["dailyLocked"]:
+        pytest.skip("Daily limit fixed by environment")
+    model = {"model": "openrouter/free"}
+    assert client.post("/api/settings", json=dict(model, daily=-1)).status_code == 422
+    assert client.post(
+        "/api/settings", json=dict(model, daily=0, key="sk-or-" + "x" * 20)
+    ).is_success
+    assert client.get("/api/state").json()["daily"] == 0
+
+    def fail(*args, **kwargs):
+        pytest.fail("unexpected provider call")
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fail)
+    response = client.post("/api/speech", json={"text": "Test"})
+    assert response.status_code == 400 and "Günlük" in response.json()["error"]
+
+
+def test_limit_env(tmp_path):
+    with TestClient(
+        create_app(Settings(home=tmp_path, key="", daily=3, daily_locked=True)),
+        client=("desktop", 0),
+    ) as client:
+        assert (
+            client.post("/api/settings", json={"model": "openrouter/free", "daily": 5}).status_code
+            == 400
+        )
+        assert client.get("/api/state").json()["daily"] == 3
 
 
 def test_router(tmp_path, monkeypatch):
@@ -93,6 +122,13 @@ def test_router(tmp_path, monkeypatch):
         ssl, "create_default_context", lambda: ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     )
     assert asyncio.run(router.chat("paid/model", "selam", True)).answer == "Merhaba"
+
+    async def plain(self, url, json, headers):
+        return httpx.Response(200, json={"choices": [{"message": {"content": "Merhaba!"}}]})
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", plain)
+    plain_result = asyncio.run(router.chat("openrouter/free", "hi", True))
+    assert plain_result.answer == "Merhaba!" and not plain_result.steps
     with pytest.raises(ValueError, match="Günlük"):
         asyncio.run(router.speak("hi", "Charon"))
     store.db.close()

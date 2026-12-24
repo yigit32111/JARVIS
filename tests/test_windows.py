@@ -47,9 +47,12 @@ def test_direct(phrase, tool, arg):
 
 
 @pytest.mark.parametrize("tool", ["settings", "recycle", "music"])
-def test_local_only(tool):
-    with pytest.raises(ValueError):
-        Choice(tool=tool, arg="")
+def test_tool_permissions(tool):
+    if tool == "recycle":
+        with pytest.raises(ValueError):
+            Choice(tool=tool, arg="")
+    else:
+        assert Choice(tool=tool, arg="").tool == tool
     with pytest.raises(ValueError):
         allowed(Settings(enabled=frozenset()), tool)
     assert plan("Çöp kutusunu temizleme")[0]["tool"] == "agent"

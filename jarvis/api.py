@@ -24,6 +24,7 @@ class Command(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     due: float = Field(default=0, ge=0, le=4102444800)
     repeat: int = Field(default=0, ge=0, le=31536000)
+    conversation: str | None = Field(default=None, pattern=r"^[a-f0-9-]{36}$")
 
 
 class Note(BaseModel):
@@ -36,6 +37,7 @@ class Preferences(BaseModel):
     key: str | None = Field(default=None, max_length=500)
     model: str = Field(pattern=r"^[a-zA-Z0-9._-]+/[a-zA-Z0-9.:_-]+$", max_length=120)
     context: bool = False
+    daily: int | None = Field(default=None, ge=0, le=10000)
 
 
 class LocalSpeech(BaseModel):
@@ -46,6 +48,10 @@ class LocalSpeech(BaseModel):
 class Speech(BaseModel):
     text: str = Field(min_length=1, max_length=1200)
     voice: Literal["Kore", "Charon", "Puck", "Zephyr", "Leda", "Orus"] = "Charon"
+
+
+class Semantic(BaseModel):
+    text: str = Field(min_length=1, max_length=1200)
     approved: Literal[True]
 
 
@@ -117,7 +123,8 @@ def create_app(cfg: Settings):
             model=router.model,
             context=store.setting("context", False),
             paid=router.count(),
-            daily=cfg.daily,
+            daily=router.daily,
+            dailyLocked=cfg.daily_locked,
             tools=sorted(cfg.enabled),
             healthy=all(not w.done() for w in app.state.workers),
         )
@@ -139,12 +146,16 @@ def create_app(cfg: Settings):
 
     @app.post("/api/settings")
     async def settings(p: Preferences):
+        if p.daily is not None and cfg.daily_locked:
+            raise ValueError("Günlük sınır ortam değişkeninden yönetiliyor.")
         if p.key is not None:
             if cfg.key:
                 raise ValueError("Anahtar ortam değişkeninden yönetiliyor.")
             if p.key and not re.fullmatch(r"sk-or-[\w.-]{16,}", p.key):
                 raise ValueError("OpenRouter anahtar biçimi geçersiz.")
             store.configure("api", p.key)
+        if p.daily is not None:
+            store.configure("daily", p.daily)
         store.configure("model", p.model)
         store.configure("context", p.context)
         return {"ok": True}
@@ -153,7 +164,7 @@ def create_app(cfg: Settings):
     async def enqueue(cmd: Command):
         if cmd.repeat and cmd.repeat < 60:
             raise ValueError("En kısa tekrar bir dakika.")
-        return {"id": engine.enqueue(cmd.text, cmd.due, cmd.repeat)}
+        return {"id": engine.enqueue(cmd.text, cmd.due, cmd.repeat, cmd.conversation)}
 
     @app.post("/api/jobs/{ident}/{action}")
     async def control(ident: int, action: str):
@@ -193,7 +204,7 @@ def create_app(cfg: Settings):
         return {"ok": True}
 
     @app.post("/api/semantic")
-    async def semantic(p: Speech):
+    async def semantic(p: Semantic):
         for name in ("memory", "recall", "cloud"):
             allowed(cfg, name)
         return await memory.semantic(p.text, router)
@@ -216,7 +227,7 @@ def create_app(cfg: Settings):
         return Response(audio, media_type=mime)
 
     @app.post("/api/transcribe")
-    async def transcribe(request: Request, lang: Literal["tr", "en"], approved: Literal["yes"]):
+    async def transcribe(request: Request, lang: Literal["tr", "en"]):
         allowed(cfg, "voice")
         raw = await request.body()
         try:

@@ -28,12 +28,13 @@ class Settings:
     key: str = field(
         default_factory=lambda: os.getenv("OPENROUTER_API_KEY", "").strip(), repr=False
     )
+    daily_locked: bool = field(default_factory=lambda: bool(env("PAID_CALLS")))
     daily: int = field(default_factory=lambda: int(env("PAID_CALLS", "10")))
     enabled: frozenset = field(
         default_factory=lambda: frozenset(
             env(
                 "TOOLS",
-                "system,clock,files,read,write,memory,recall,cloud,voice,report,python,terminal,app,settings,recycle,music,browser,news,github,reminder",
+                "system,clock,files,read,write,memory,recall,cloud,voice,report,python,terminal,app,folder,settings,recycle,music,browser,news,github,reminder",
             ).split(",")
         )
     )

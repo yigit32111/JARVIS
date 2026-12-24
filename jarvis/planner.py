@@ -21,6 +21,8 @@ COMMANDS = {
     "github": "github",
     "posta": "mail",
     "mail": "mail",
+    "klasör": "folder",
+    "folder": "folder",
     "aç": "app",
     "open": "app",
     "web": "browser",
@@ -40,6 +42,44 @@ def step(tool, arg=""):
     return {"tool": tool, "arg": arg}
 
 
+def folder_request(text):
+    """Fast local routes keep explicit paths off the network. Other phrasing uses the planner."""
+    s = re.sub(r"^(?:(?:lütfen|bana|benim için)\s+)+", "", text.strip(" .?!"), flags=re.I)
+    s = re.sub(r"(?:\s+lütfen)?$", "", s, flags=re.I)
+    match = re.fullmatch(r"(.+?)\s+(?:aç|göster|açsana|açar mısın|açabilir misin)", s, re.I)
+    if match:
+        target = match[1]
+        if re.match(r'^[“"]?[a-z]:[\\/]', target, re.I):
+            return target
+        bare = re.sub(r"\s+(?:(?:adlı|isimli)\s+)?klasör(?:ü(?:nü|mü)?)?$", "", target, flags=re.I)
+        if bare != target:
+            if re.search(r"\b(?:ve|sonra|değil|ama)\b", bare, re.I):
+                return None
+            return re.sub(
+                r"^(masaüstü|belgeler|indirilenler|resimler)(?:m|n)?(?:deki|daki)\s+",
+                r"\1/",
+                bare,
+                flags=re.I,
+            )
+        known = re.fullmatch(
+            r"(masaüstü|belgeler(?:im)?|indirilenler|indirmeler|resimler|videolar|müzikler)(?:['’]?[iıüu]|nü|mü)?",
+            bare,
+            re.I,
+        )
+        if known:
+            return known[1]
+    if re.fullmatch(r"open [a-z]:[\\/].+", s, re.I):
+        return s[5:]
+    english = re.fullmatch(
+        r"(?:please )?open (?:the )?(?:folder (.+)|(.+) folder|(documents|downloads|desktop|pictures|videos|music|[a-z]:[\\/].+))",
+        s,
+        re.I,
+    )
+    if english:
+        return next(group for group in english.groups() if group)
+    return None
+
+
 def direct(text):
     if text.startswith("/"):
         result = []
@@ -48,6 +88,11 @@ def direct(text):
             tool = COMMANDS.get(key.lower())
             if not tool:
                 raise ValueError("Bilinmeyen komut: /" + key[:32])
+            if tool == "app" and (
+                arg.casefold() in ("masaüstü", "indirilenler", "belgeler")
+                or re.match(r"^[a-zA-Z]:[\\/]", arg)
+            ):
+                tool = "folder"
             if tool == "report" and not result:
                 result.append(step("system"))
             result.append(step(tool, arg.strip()))
@@ -66,6 +111,9 @@ def direct(text):
     query = " ".join(text.casefold().replace("i̇", "i").strip(".?! ").split())
     query = query.removeprefix("lütfen ").removesuffix(" lütfen")
     query = re.sub(r" m[ıiuü]s[ıiuü]n(?:[ıiuü]z)?$", "", query)
+    folder = folder_request(text)
+    if folder:
+        return [step("folder", folder)]
     page = re.fullmatch(
         r"(?:(?:windows|sistem|bilgisayar) )?(?:(ses|ekran|bluetooth|wi-fi) )?ayarlar(?:[ıi](?:n[ıi])?)? (?:aç|ac|göster|açar)",
         query,

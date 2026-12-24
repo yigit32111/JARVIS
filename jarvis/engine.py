@@ -3,6 +3,7 @@ import time
 
 import httpx
 
+from .folders import Ambiguous, Missing
 from .models import free
 from .planner import plan
 from .store import ACTIVE
@@ -24,12 +25,12 @@ class Engine:
             else:
                 store.save(job, "queued", "recovered")
 
-    def enqueue(self, text, due=0, repeat=0):
+    def enqueue(self, text, due=0, repeat=0, conversation=None):
         if self.store.stopped:
             raise ValueError("Acil durdurma etkin.")
         if len(self.store.jobs("status IN (?,?,?,?)", ACTIVE, 100)) >= 100:
             raise ValueError("Kuyruk dolu.")
-        return self.store.create(text, due, repeat)
+        return self.store.create(text, due, repeat, conversation)
 
     def control(self, ident, action):
         job = self.store.get(ident)
@@ -102,10 +103,12 @@ class Engine:
                 allowed(cfg, tool)
                 if "model" in step and not self.tools.router.key:
                     raise ValueError("Ayarlar bölümünden OpenRouter API anahtarı ekleyin.")
+                paid = "model" in step and not free(step["model"])
+                chat = tool in ("agent", "cloud") and not job.get("scheduled", True)
                 sensitive = (
                     tool in APPROVAL
                     or (tool in EXTERNAL and not job["text"].startswith("/"))
-                    or ("model" in step and not free(step["model"]))
+                    or (paid and not chat)
                 )
                 if sensitive and (
                     job.pop("ticket", None) != step
@@ -113,11 +116,34 @@ class Engine:
                 ):
                     self.store.save(job, "approval", tool + ".approval")
                     return
-                job["inflight"] = sensitive or tool in ("memory", "settings", "music")
+                job["inflight"] = (
+                    sensitive or paid or tool in ("memory", "settings", "music", "app", "folder")
+                )
                 self.store.save(job, "running", tool + ".start")
                 if tool in ("agent", "cloud"):
-                    step["context"] = self.tools.router.context()
-                output = await self.tools.run(step, job["outputs"])
+                    step["context"] = self.tools.router.context(job.get("conversation"))
+                try:
+                    output = await self.tools.run(step, job["outputs"])
+                except Missing:
+                    # Resolve uncommon phrasing once. Never send an explicit path or directory listing.
+                    if (
+                        tool != "folder"
+                        or len(job["plan"]) != 1
+                        or not self.tools.router.key
+                        or "cloud" not in cfg.enabled
+                        or any(c in job["text"] for c in "/\\:")
+                    ):
+                        raise
+                    job["plan"] = [
+                        {
+                            "tool": "agent",
+                            "model": self.tools.router.select("agent"),
+                            "arg": job["text"],
+                        }
+                    ]
+                    job["inflight"] = False
+                    self.store.save(job, "running", "folder.replan")
+                    continue
                 if isinstance(output, list):
                     for item in output:
                         allowed(cfg, item["tool"])
@@ -141,7 +167,10 @@ class Engine:
                 job.update(attempt=1, due=time.time() + 2)
                 self.store.save(job, "queued", tool + ".retry")
                 return
-            if type(exc) is ValueError and tool not in ("mcp", "mail"):
+            if isinstance(exc, Ambiguous):
+                job["folders"] = exc.paths
+                error = str(exc)
+            elif type(exc) in (ValueError, Missing) and tool not in ("mcp", "mail"):
                 error = str(exc)[:240]
             elif transient and tool in ("agent", "cloud", "generate", "vision"):
                 error = "OpenRouter bağlantısı kurulamadı."

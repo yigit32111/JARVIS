@@ -72,9 +72,11 @@ class Store:
         self.db.execute("INSERT OR REPLACE INTO flags VALUES('stop',?)", (int(on),))
         self.log(0, "stop" if on else "unlock")
 
-    def create(self, text, due=0, repeat=0):
+    def create(self, text, due=0, repeat=0, conversation=None):
         body = dict(
             text=check_text(text),
+            conversation=conversation,
+            scheduled=bool(due or repeat),
             created=time.time(),
             repeat=repeat,
             plan=[],

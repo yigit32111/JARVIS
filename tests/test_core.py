@@ -143,8 +143,11 @@ def test_agent(engine):
     engine.store.configure("model", "openai/gpt-4o-mini")
     i = engine.enqueue("Test")
     run(engine.execute(i))
-    router.chat.assert_not_called()
-    assert engine.store.get(i)["status"] == "approval"
+    router.chat.assert_awaited_once()
+    assert engine.store.get(i)["status"] == "done"
+    scheduled = engine.enqueue("Test", repeat=60)
+    run(engine.execute(scheduled))
+    assert engine.store.get(scheduled)["status"] == "approval"
     assert free("openrouter/free") and not free("abc/free")
 
 
