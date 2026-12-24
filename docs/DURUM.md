@@ -1,13 +1,13 @@
-# JARVIS 0.3.0 · Windows x64 ön sürümü
+# JARVIS 0.4.0 · Windows x64 ön sürümü
 
-Bağımsız web sürümü ve PWA kaldırıldı. Setup içindeki WebView2 arayüzü Python çekirdeğine yerel işlem kanalıyla bağlanır. NEXUS renkleri, sarı enerji çekirdeği ve Windows komutları eklendi.
+Normal yazışma, Whisper ve seslendirme ayrı onay gerektirmiyor. Sesli sohbet konuşma sonunu algılıyor ve yanıtı okuduktan sonra dinlemeye devam ediyor. Windows klasörleri ad veya tam yolla açılabiliyor. Serbest anlatımda OpenRouter planı da klasör, ayarlar ve müzik araçlarını seçebiliyor. Günlük ücretli çağrı sınırını Ayarlar’dan değiştirebilirsin.
 
 ## Test sonuçları
 
-- Python tarafında 67 test ve Ruff denetimi geçti. Docker Desktop çalışmadığı için isteğe bağlı konteyner testi atlandı. Starlette test istemcisinin httpx kullanımı için bir uyarı var.
-- TypeScript ve üretim derlemesi, dört Vitest testi ve Edge’de beş senaryo geçti. Ekran boyutları, komut gönderimi, onay ve ret, duraklatma, acil durdurma, hafıza, Windows cihaz sesi, sentetik mikrofon ve F4 kesmesi kontrol edildi.
+- Python tarafında 90 test ve Ruff denetimi geçti. Docker Desktop çalışmadığı için isteğe bağlı konteyner testi atlandı. Starlette test istemcisinin httpx kullanımı için bir uyarı var.
+- TypeScript ve üretim derlemesi, yedi Vitest testi ve Edge’de yedi senaryo geçti. Edge senaryolarının tamamı iki kez çalıştırıldı. Ekran boyutları, komut gönderimi, onay ve ret, duraklatma, acil durdurma, hafıza, Windows cihaz sesi, aynı adlı klasörler arasında seçim, günlük sınırı kaydetme, sentetik mikrofonla otomatik turlar, sesli bitirme, mikrofonun serbest bırakılması ve F4 kesmesi kontrol edildi.
 - Kurulum için hazırlanan gerçek JARVIS.exe ayrı test profilinde WebView2 arayüzünü açıp sistem komutuyla CPU verisi aldı. Mevcut kurulumun üzerine yükleme ve başka bilgisayarda kurulum sınanmadı. Paket imzasızdır.
-- Windows medya oturumu ve Geri Dönüşüm Kutusu sayımına salt okunur erişim doğrulandı. Uygulama açma, müzik oynatma ve kalıcı silme çağrıları testlerde taklit edildi. Gerçek dosya silinmedi.
+- Gerçek proje klasörü adıyla bulundu. Paketlenmiş Python çekirdeği Setup klasörünü açma isteğini Windows’a başarıyla iletti. Müzik oynatma ve kalıcı silme çağrıları testlerde taklit edildi. Gerçek dosya silinmedi.
 - Daha önce onaylı tek OpenRouter Charon çağrısıyla 24 kHz WAV elde edildi. Bu sürümde ücretli çağrı tekrarlanmadı. Whisper ve bulut sesi arayüz testlerinde sağlayıcı yanıtları taklit edildi.
 
 ## Aşamalar ve kalan işler
@@ -15,8 +15,8 @@ Bağımsız web sürümü ve PWA kaldırıldı. Setup içindeki WebView2 arayüz
 | Aşama | Uygulanan kapsam | Henüz doğrulanmayan veya eksik |
 | --- | --- | --- |
 | Alpha 1 | OpenRouter yapılandırılmış planı, komut çözümü, araç sonuçları, sınırlı yeniden deneme | Gerçek anahtarla model yanıtları, karmaşık görevlerde yeniden planlama ve bağımsız doğruluk denetimi |
-| Alpha 2 | Whisper istekleri, Gemini TTS, Windows cihaz sesi, F4, “Hey Jarvis” | Fiziksel hoparlör ve mikrofon, uyandırma doğruluğu, sürekli çift yönlü akış. Whisper kaydın sonunda çalışır. |
-| Alpha 3 | Sınırlı dosya, uygulama, tarayıcı, ekran, terminal ve Docker araçları | Gerçek ekran gönderimi ve uygulama açma denenmedi. GitHub yalnızca açık depo commitlerini okur. Genel tarayıcı otomasyonu ve GitHub yazma yok. |
+| Alpha 2 | Sıralı sesli sohbet, Whisper istekleri, Gemini TTS, Windows cihaz sesi, F4, “Hey Jarvis” | Fiziksel hoparlör ve mikrofon, uyandırma doğruluğu, sürekli çift yönlü akış. Whisper kaydın sonunda çalışır. |
+| Alpha 3 | Klasör açma, sınırlı dosya, uygulama, tarayıcı, ekran, terminal ve Docker araçları | Gerçek ekran gönderimi ve uygulama açma denenmedi. GitHub yalnızca açık depo commitlerini okur. Genel tarayıcı otomasyonu ve GitHub yazma yok. |
 | Alpha 4 | Şifreli notlar, tercihler, geçmiş, sözcük ve vektör arama | Gerçek embedding sonuçları, geniş veri kümesi ve yedek geri yükleme sınanmadı. |
 | Beta 1 | Kalıcı tek işçi, tekrar, rapor, duraklatma, iptal ve devam | IMAP, gerçek MCP sunucusu, canlı RSS ve GitHub çağrıları sınanmadı. Posta her defasında onay gerektirir. İşletim sistemi bildirimi ve kendiliğinden başlatma yok. |
 | Beta 2 | WebView2, canlı telemetri, duyarlı tasarım, tam ekran ve sarı çekirdek | Yalnızca Windows masaüstü desteklenir. |

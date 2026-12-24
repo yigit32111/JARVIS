@@ -13,11 +13,11 @@ Ayar ekranında girilen anahtar masaüstü profilinde şifrelenir. Alternatif ol
 | JARVIS_ROUTER_MODEL | İlk sohbet modeli. Arayüzde kaydedilen model önceliklidir. |
 | JARVIS_CODE_MODEL | /kod için alternatif model. |
 | JARVIS_TTS_MODEL, JARVIS_STT_MODEL | OpenRouter ses modelleri. Ses listesi Gemini seslerine göre düzenlenmiştir. |
-| JARVIS_PAID_CALLS | Yerel takvim gününde izin verilen ücretli çağrı sayısı. Sıfır tüm ücretli çağrıları engeller. |
+| JARVIS_PAID_CALLS | Yerel takvim gününde izin verilen ücretli çağrı sayısı. Tanımlarsan uygulamadaki sınır alanı kilitlenir. Sıfır tüm ücretli çağrıları engeller. |
 | JARVIS_TOOLS | Virgülle ayrılan izin listesi. İsteğe bağlı araç adlarını mevcut listenin sonuna ekle. Yeniden başlat. |
 | JARVIS_VAULT_KEY | İlk başlatmadan önce sağlanabilen Fernet anahtarı. Sonradan değiştirmek eski veriyi erişilemez yapar. |
 
-Windows komutlarının izinleri `settings`, `music` ve `recycle` adlarıyla ayrı ayrı yönetilir. Üçü de varsayılan listede açıktır. Eski bir JARVIS_TOOLS listen varsa kullanmak istediklerini ekle. Bu komutları yazıyla vermek için API anahtarı gerekmez. Sesli girişte Whisper için anahtar ve çağrı onayı gerekir.
+Windows komutlarının izinleri `settings`, `music`, `folder` ve `recycle` adlarıyla ayrı ayrı yönetilir. Dördü de varsayılan listede açıktır. Eski bir JARVIS_TOOLS listen varsa kullanmak istediklerini ekle. Bu komutları yazıyla vermek için API anahtarı gerekmez. Sesli girişte Whisper için anahtar gerekir. Bir görüşme turunda Whisper, ücretli sohbet modeli ve bulut sesi ayrı ayrı sayılır. Cihaz sesi ile ücretsiz model kullanırsan her turda yalnızca Whisper için ücretli çağrı yapılır.
 
 Aşağıdaki isteğe bağlı araçlar varsayılan olarak kapalıdır.
 

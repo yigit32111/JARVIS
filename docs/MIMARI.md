@@ -8,14 +8,15 @@ JARVIS.exe bir WinForms penceresi, WebView2 arayüzü ve bir Python alt süreci 
 4. engine.py her adımı yetki kontrolünden geçirir. Onay yalnızca sıradaki adımla eşleşir. /kod çıktısı yazılacak dosyanın önizlemesine dönüşür. Ağ kesintisinde uygun adım bir kez tekrarlanır. Ücretli veya etkisi belirsiz adım yeniden oynatılmaz.
 5. SQLite WAL kipindedir. Durum, sıra zamanı ve içeriksiz denetim olayları açık, görev gövdesi, hafıza, vektör ve anahtarlar Fernet ile şifrelidir. Windows’ta kasa anahtarını [DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata) korur. Çalışma dosyaları düz metindir.
 6. Kuyrukta queued, running, approval, paused, done, failed ve cancelled durumları bulunur. Bir sonraki tekrar başarılı görevle aynı işlemde kaydedilir. Duraklatma ve iptal desteklenir. Dış etkisi başlamış işlemi durdurmak geri alma sağlamaz.
-7. Kısa hafıza yalnızca açılırsa son üç uygun sohbeti ve dört tercihi paylaşır. Not araması yerel sözcük eşleştirmesidir. Anlamsal arama ayrı onayla OpenRouter embeddings çağrısı yapar, en yeni 32 kayıt için vektörleri saklar ve kosinüs benzerliği kullanır. Hafızadan silme sohbet kopyalarını temizlemez. Geçmiş ayrıca silinebilir.
+7. Sesli sohbette her görüşmeye ayrı bir kimlik atanır. Son üç uygun sohbet turu aynı görüşmede bağlam sağlar. Genel bağlam ayarı açılırsa önceki sohbetler ve dört tercih de paylaşılabilir. Not araması yerel sözcük eşleştirmesidir. Anlamsal arama ayrı onayla OpenRouter embeddings çağrısı yapar, en yeni 32 kayıt için vektörleri saklar ve kosinüs benzerliği kullanır. Hafızadan silme sohbet kopyalarını temizlemez. Geçmiş ayrıca silinebilir.
 
 ## Araç sınırları
 
-- windows.py sabit Windows Ayarları bağlantılarını, WinRT ile Spotify oynatmayı ve sabit bir YouTube yayınını kullanır. Model bu araçları veya Geri Dönüşüm Kutusu işlemini plana ekleyemez. NEXUS görsel referanstır. Hesaplar ve veriler paylaşılmaz.
+- windows.py sabit Windows Ayarları bağlantılarını, WinRT ile Spotify oynatmayı ve sabit bir YouTube yayınını kullanır. Model Ayarlar, müzik ve klasör açmayı seçebilir. Geri Dönüşüm Kutusu’nu yalnızca doğrudan kullanıcı komutu ve tek seferlik onayla boşaltabilir. NEXUS görsel referanstır. Hesaplar ve veriler paylaşılmaz.
 - Geri Dönüşüm Kutusu onayı göreve özeldir. Onaydan sonra 60 saniye içinde kullanılması gerekir. İptal, duraklatma ve yeniden başlatma onayı geçersiz kılar. Windows işlemi başladıktan sonra geri alınamaz. Boşaltma sonrasında öğe sayısı kontrol edilir.
 
-- Dosya alanı %LOCALAPPDATA%/Jarvis/Profile/data/workspace dizinindeki izinli metin uzantılarıyla sınırlıdır. Alt klasör, bağlantı ve üst dizin geçişleri reddedilir. Yazma geçici dosyayı değiştirip okuyarak kontrol eder.
+- folders.py Windows’un kayıtlı kullanıcı klasörlerini ve dizin adlarını bulur. Doğrudan eşleşme yoksa en yakın düzeydeki eşleşmeler aranır. Aynı düzeyde birden fazla sonuçta kullanıcı seçer. Bir yerel ad bulunamazsa model özgün isteği en fazla bir kez yeniden yorumlar. Dizin listesi bu isteğe eklenmez. Tam yerel yollar doğrudan açılabilir. UNC, ağ sürücüsü, bağlantı, çalıştırılabilir dosya ve URL hedefleri reddedilir.
+- Sadece klasör açılması, içindeki dosyalara okuma veya yazma yetkisi vermez. Dosya alanı %LOCALAPPDATA%/Jarvis/Profile/data/workspace dizinindeki izinli metin uzantılarıyla sınırlıdır. Alt klasör, bağlantı ve üst dizin geçişleri reddedilir. Yazma geçici dosyayı değiştirip okuyarak kontrol eder.
 - Terminal yalnızca python --version, git --version ve git status komutlarını sabit argümanlarla kullanır. Masaüstünde Not Defteri, Paint ve Hesap Makinesi açılabilir. Tarayıcıda Google, GitHub, YouTube ve Spotify arama adresleri sabittir.
 - Python çalıştırıcı her istekte yeni bir Docker konteyneri kullanır. Root yetkisi, harici ağ ve ana sistem birimleri yoktur. Bellek 128 MB, CPU yarım çekirdek, süreç sayısı 24 ve içerideki süre altı saniye ile sınırlıdır.
 - Haber araçları Ars Technica ve TechCrunch RSS akışlarını, GitHub aracı yalnızca açık depoları okur. MCP yerel Streamable HTTP ve 2025-06-18 protokolünü kullanır. İzinli sunucunun uyguladığı dış işlemleri JARVIS kendi içinde sınırlandıramaz.
@@ -30,7 +31,7 @@ OpenRouter [yapılandırılmış yanıt](https://openrouter.ai/docs/guides/featu
 
 - desktop/Jarvis.cs pencereyi yönetir. desktop/host.py alt süreci, jarvis/api.py istek doğrulamasını ve araçların yaşam döngüsünü yönetir.
 - engine.py, planner.py, tools.py yürütmeyi ve izinleri yönetir.
-- models.py, connectors.py, desktop.py sağlayıcıları ve araçları içerir.
+- models.py, connectors.py, desktop.py, windows.py, folders.py sağlayıcıları ve araçları içerir.
 - store.py, vault.py, memory.py veriyi korur. metrics.py ölçüm yapar.
-- desktop/ui/src altında Core ve Telemetry görselleştirmeyi, Panels ve main kontrolleri, voice ve sound ses işlemlerini, data masaüstü mesajlarını yönetir.
+- desktop/ui/src altında Core ve Telemetry görselleştirmeyi, Panels ve main kontrolleri, voice, record, turn ve sound ses işlemlerini, data masaüstü mesajlarını yönetir.
 - Yeni bir araç için önce izin ve onay kararını belirle. Uygulamasını tools.py üzerinden bağla, planner.py içinde açık komut ekle, olumsuz ve olumlu senaryoları test et.
