@@ -24,7 +24,7 @@ function Get-VerifiedPackage([string]$Name, [string]$Version, [string]$Hash) {
 $inno = Get-VerifiedPackage 'tools.innosetup' '6.7.3' 'F780898E402FF80612CC8D9FCB8C6E02932BD1CB4C900FFDAA31F9341CFB49F4'
 $sdk = Get-VerifiedPackage 'microsoft.web.webview2' '1.0.4402.50' 'CE932A5FC2E49A050839434EEC3D31F8FF0B7CB8E2FFCC79CB541B256F4B1F2B'
 $py = Get-VerifiedPackage 'python' '3.12.10' '0EB85C2DFCCCCF1B17352DE4C397F69194035B7D37149EACC16F1147D93DE3B8'
-$version='0.5.0'
+$version='0.5.1'
 if (-not $SkipUiBuild) {
     $env:NODE_USE_SYSTEM_CA='1'
     npm.cmd --prefix desktop/ui ci --no-fund --no-audit --cache .cache/npm-ca
@@ -48,7 +48,7 @@ foreach ($module in @('react','react-dom','lucide-react','gsap','@gsap/react','@
     if ($license) {Copy-Item $license.FullName -Destination (Join-Path "$stage\licenses" ($module.Replace('/','-') + '.txt'))}
 }
 & "$PSScriptRoot\Icon.ps1" -OutputPath "$artifacts\jarvis.ico"
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$stage\JARVIS.exe" "/win32icon:$artifacts\jarvis.ico" "/win32manifest:$PSScriptRoot\app.manifest" "/reference:$stage\Microsoft.Web.WebView2.Core.dll" "/reference:$stage\Microsoft.Web.WebView2.WinForms.dll" "$PSScriptRoot\Jarvis.cs"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$stage\JARVIS.exe" "/win32icon:$artifacts\jarvis.ico" "/win32manifest:$PSScriptRoot\app.manifest" "/reference:$stage\Microsoft.Web.WebView2.Core.dll" "/reference:$stage\Microsoft.Web.WebView2.WinForms.dll" "$PSScriptRoot\Jarvis.cs" "$PSScriptRoot\WindowActivation.cs"
 Assert-BuildStep 'WebView2 host'
 $fx = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 & "$fx\csc.exe" /nologo /target:exe /platform:x64 /optimize+ /codepage:65001 "/out:$stage\JarvisInspector.exe" "/reference:$fx\WPF\UIAutomationClient.dll" "/reference:$fx\WPF\UIAutomationTypes.dll" "/reference:$fx\WPF\WindowsBase.dll" /reference:System.Web.Extensions.dll "$PSScriptRoot\Inspector.cs"

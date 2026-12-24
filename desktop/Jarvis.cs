@@ -30,13 +30,13 @@ internal sealed class Jarvis : Form
         profile = smoke ? Path.Combine(Path.GetTempPath(), "JarvisTest-" + Guid.NewGuid().ToString("N"))
                         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Jarvis", "Profile");
         Directory.CreateDirectory(profile);
-        Text = "JARVIS";
+        Text = smoke ? "JARVIS test " + Process.GetCurrentProcess().Id : "JARVIS";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor = Color.FromArgb(9, 9, 9);
         MinimumSize = new Size(860, 680);
         Size = new Size(1360, 880);
         StartPosition = FormStartPosition.CenterScreen;
-        if (smoke) { ShowInTaskbar = false; Opacity = 0; }
+        if (smoke) Opacity = 0;
         message.Dock = DockStyle.Fill;
         message.TextAlign = ContentAlignment.MiddleCenter;
         message.ForeColor = Color.FromArgb(255, 213, 0);
@@ -51,8 +51,7 @@ internal sealed class Jarvis : Form
         tray.ContextMenuStrip = new ContextMenuStrip();
         tray.ContextMenuStrip.Items.Add("JARVIS'i göster", null, (s,e) => Restore());
         tray.ContextMenuStrip.Items.Add("Çıkış", null, (s,e) => Close());
-        tray.DoubleClick += (s,e) => Restore();
-        Resize += (s,e) => { if (WindowState == FormWindowState.Minimized && !smoke) Hide(); };
+        tray.MouseClick += (s,e) => { if (e.Button == MouseButtons.Left) Restore(); };
         Shown += async (s,e) => {
             try { await StartAsync(); }
             catch (Exception ex) { Failure(ex.Message); }
@@ -61,9 +60,7 @@ internal sealed class Jarvis : Form
 
     void Restore()
     {
-        Show();
-        WindowState = FormWindowState.Normal;
-        Activate();
+        if (!closing) WindowActivation.Restore(this);
     }
 
     void Failure(string text)
@@ -157,12 +154,39 @@ internal sealed class Jarvis : Form
         }
     }
 
+    async Task TestWindowAsync()
+    {
+        // Keep the user's normal instance and profile out of this test.
+        IntPtr original = Handle;
+        foreach (var state in new[] { FormWindowState.Normal, FormWindowState.Maximized }) {
+            WindowState = state;
+            foreach (bool shortcut in new[] { false, true }) {
+                WindowState = FormWindowState.Minimized;
+                await Task.Delay(100);
+                if (!Visible || !ShowInTaskbar || WindowState != FormWindowState.Minimized)
+                    throw new Exception("Minimized window was hidden from the taskbar.");
+                if (shortcut) {
+                    var start = new ProcessStartInfo(Application.ExecutablePath,
+                        "--smoke-test " + Process.GetCurrentProcess().Id) { UseShellExecute = false };
+                    using (var app = Process.Start(start)) {
+                        if (!await Task.Run(() => app.WaitForExit(6000)) || app.ExitCode != 0)
+                            throw new Exception("Shortcut activation failed.");
+                    }
+                } else Restore();
+                await Task.Delay(100);
+                if (!Visible || !ShowInTaskbar || WindowState != state || Handle != original)
+                    throw new Exception("Restore failed: " + state + ", shortcut=" + shortcut);
+            }
+        }
+    }
+
     async Task SmokeTest(CoreWebView2 core)
     {
         for (int i = 0; i < 100; i++) {
             await Task.Delay(150);
             var ready = await core.ExecuteScriptAsync("!!(document.querySelector('.connection:not(.offline)') && document.querySelector('canvas.core') && document.querySelector('.compose'))");
             if (ready != "true") continue;
+            await TestWindowAsync();
             await core.ExecuteScriptAsync("document.querySelector('.suggestions button').click()");
             for (int j=0; j<50; j++) {
                 await Task.Delay(150);
@@ -200,13 +224,24 @@ internal sealed class Jarvis : Form
     static void Main(string[] args)
     {
         bool testing = Array.IndexOf(args, "--smoke-test") >= 0;
-        if (testing) Environment.ExitCode = 1;
+        string instance = @"Local\JARVIS.Desktop.v1";
+        int testId = 0;
+        if (testing) {
+            Environment.ExitCode = 1;
+            testId = Process.GetCurrentProcess().Id;
+            if (args.Length > 1 && !Int32.TryParse(args[1], out testId)) return;
+            instance = @"Local\JARVIS.Desktop.Test." + testId;
+        }
         bool created;
-        using (var mutex = new Mutex(true, testing ? null : @"Local\JARVIS.Desktop.v1", out created)) {
+        using (var mutex = new Mutex(true, instance, out created)) {
             if (!created) {
-                MessageBox.Show("JARVIS zaten çalışıyor. Bildirim alanındaki simgeye çift tıklayın.", "JARVIS");
+                bool restored = WindowActivation.ActivateExisting(testing ? "JARVIS test " + testId : "JARVIS");
+                if (testing) Environment.ExitCode = restored ? 0 : 1;
+                else if (!restored)
+                    MessageBox.Show("Pencere henüz hazır değil. Görev çubuğundaki veya bildirim alanındaki JARVIS simgesine tıklayın.", "JARVIS");
                 return;
             }
+            if (testing && args.Length > 1) return;
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new Jarvis(testing));
