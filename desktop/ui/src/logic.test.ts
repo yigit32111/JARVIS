@@ -2,7 +2,34 @@ import { describe, it, expect } from 'vitest'
 import { encode, wakePhrase } from './sound'
 import { active, type Job } from './data'
 import { trace } from './Telemetry'
+import { Turn, endPhrase } from './turn'
 describe('Voice', () => {
+  it('ignores idle silence and isolated clicks', () => {
+    const turn = new Turn()
+    const quiet = new Float32Array(128)
+    turn.push(new Float32Array(128).fill(0.2))
+    for (let n = 0; n < 3000; n++) expect(turn.push(quiet)).toBe(false)
+    expect(turn.hasSpeech).toBe(false)
+  })
+  it('keeps short pauses and ends after sustained silence', () => {
+    const turn = new Turn()
+    const quiet = new Float32Array(128)
+    const chunks: Float32Array[] = []
+    for (let n = 0; n < 300; n++) {
+      const chunk = n < 160 || (n >= 200 && n < 238) ? quiet : new Float32Array(128).fill(0.14)
+      chunks.push(chunk)
+      expect(turn.push(chunk)).toBe(false)
+    }
+    expect(turn.hasSpeech).toBe(true)
+    expect(turn.trim(chunks).length).toBeLessThan(chunks.length)
+    for (let i = 0; i < 112; i++) expect(turn.push(quiet)).toBe(false)
+    expect(turn.push(quiet)).toBe(true)
+  })
+  it('stops a call only on the explicit end phrase', () => {
+    expect(endPhrase('Jarvis, sesli sohbeti bitir.')).toBe(true)
+    expect(endPhrase('Stop listening')).toBe(true)
+    expect(endPhrase('Sohbeti bitir ne demek?')).toBe(false)
+  })
   it('requires a wake word', () => {
     expect(wakePhrase('Hey Jarvis, saat kaç?')).toBe('saat kaç?')
     expect(wakePhrase('Jarvis')).toBe('')

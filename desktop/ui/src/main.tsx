@@ -13,6 +13,8 @@ import {
   Mic,
   MicOff,
   OctagonX,
+  Phone,
+  PhoneOff,
   SendHorizontal,
   Settings2,
   ShieldCheck,
@@ -75,7 +77,14 @@ function App() {
     }
   }
   const submit = (s: string) => void send(s).catch(() => {})
-  const voice = useVoice(prefs, submit, fail, enabled)
+  const available = state?.tools.includes('voice')
+  const voice = useVoice(prefs, submit, fail, enabled && !!available, !!state?.configured, jobs)
+  useEffect(() => {
+    if (panel) {
+      voice.stop()
+      voice.disableWake()
+    }
+  }, [panel])
   const mode = voice.mode,
     recording = mode === 'recording'
   const status = !live
@@ -88,13 +97,15 @@ function App() {
           ? 'Konuşuyorum'
           : mode === 'loading'
             ? 'Ses işleniyor'
-            : busy
-              ? 'İşleniyor'
-              : jobs.some((j) => j.pending)
-                ? 'Onay bekliyor'
-                : voice.wake
-                  ? 'Uyandırma açık'
-                  : 'Komut bekliyor'
+            : mode === 'waiting'
+              ? 'Yanıt bekliyorum'
+              : busy
+                ? 'İşleniyor'
+                : jobs.some((j) => j.pending)
+                  ? 'Onay bekliyor'
+                  : voice.wake
+                    ? 'Uyandırma açık'
+                    : 'Komut bekliyor'
   const seen = useRef<Set<number> | null>(null)
   const signature = jobs.map((j) => j.id + j.status + j.outputs.length).join()
   useEffect(() => {
@@ -105,7 +116,7 @@ function App() {
     if (!state) return
     if (chat.current) chat.current.scrollTop = chat.current.scrollHeight
     const done = jobs.filter((j) => j.status === 'done')
-    const fresh = done.find((j) => !seen.current?.has(j.id))
+    const fresh = done.find((j) => !j.conversation && !seen.current?.has(j.id))
     if (seen.current && fresh && prefs.auto && voice.mode === 'idle' && state.tools.includes('voice'))
       void voice.speak(fresh.outputs.at(-1) ?? '', !!prefs.cloud && state.configured)
     seen.current = new Set(done.map((j) => j.id))
@@ -147,7 +158,6 @@ function App() {
       : document.documentElement.requestFullscreen()
     ).catch(fail)
   }
-  const available = state?.tools.includes('voice')
   const saveVoice = (p: Prefs) => {
     voice.disableWake()
     save(p)
@@ -207,6 +217,7 @@ function App() {
           </div>
           <div className="controls">
             <button
+              disabled={!enabled || !available || voice.conversation}
               title={prefs.auto ? 'Otomatik sesi kapat' : 'Otomatik seslendir'}
               aria-pressed={prefs.auto}
               onClick={() => {
@@ -218,8 +229,16 @@ function App() {
             </button>
             <button
               className={'mic ' + (recording ? 'recording' : '')}
-              disabled={!enabled || !available}
-              title={recording ? 'Kaydı bitir' : mode === 'loading' ? 'İptal et' : 'Mikrofon (F4)'}
+              disabled={!enabled || !available || mode === 'waiting'}
+              title={
+                recording
+                  ? 'Kaydı bitir'
+                  : mode === 'loading'
+                    ? 'İptal et'
+                    : mode === 'speaking'
+                      ? 'Sözünü kes ve konuş'
+                      : 'Mikrofon (F4)'
+              }
               onClick={mode === 'loading' ? voice.stop : mic}
             >
               {recording || mode === 'loading' ? <Square /> : <Mic />}
@@ -232,7 +251,7 @@ function App() {
               <button
                 disabled={!enabled || !available}
                 aria-pressed={voice.wake}
-                title="Hey Jarvis"
+                title="Hey Jarvis · Mikrofonu açık tutar ve sesi tanıma servisine gönderebilir"
                 onClick={voice.toggleWake}
               >
                 {voice.wake ? <MicOff /> : <AudioLines />}
@@ -243,15 +262,39 @@ function App() {
               </button>
             )}
           </div>
-          <button
-            className={'provider ' + (state?.configured ? 'ready' : '')}
-            onClick={() => open('settings')}
-            disabled={!state}
-          >
-            <Cloud />
-            OpenRouter <span>·</span> {state?.configured ? state.model : 'Anahtar ekle'}{' '}
-            <ChevronRight />
-          </button>
+          <div className="voice-options">
+            {available && (
+              <button
+                className="conversation"
+                disabled={!enabled}
+                aria-pressed={voice.conversation}
+                title={
+                  voice.conversation
+                    ? 'Görüşmeyi bitir (F4)'
+                    : 'OpenRouter Whisper · Sesli giriş ücretlidir. Sessizlikte otomatik gönderir.'
+                }
+                onClick={() => (state?.configured ? voice.toggleConversation() : open('settings'))}
+              >
+                {voice.conversation ? <PhoneOff /> : <Phone />}
+                {voice.conversation ? 'Görüşmeyi bitir' : 'Sesli sohbet'}
+              </button>
+            )}
+            <button
+              className={'provider ' + (state?.configured ? 'ready' : '')}
+              title={state?.configured ? state.model : 'OpenRouter anahtarı ekle'}
+              onClick={() => open('settings')}
+              disabled={!state}
+            >
+              <Cloud />
+              OpenRouter <span>·</span> {state?.configured ? state.model : 'Anahtar ekle'}{' '}
+              <ChevronRight />
+            </button>
+          </div>
+          {voice.conversation && (
+            <small className="call-note">
+              OpenRouter · {state?.paid}/{state?.daily} ücretli çağrı · F4 ile bitir
+            </small>
+          )}
         </section>
         <section className="panel chat">
           <h2>
@@ -301,6 +344,17 @@ function App() {
                     </div>
                   ))}
                   {j.error && <p className="danger">{j.error}</p>}
+                  {j.folders?.map((path) => (
+                    <button
+                      key={path}
+                      className="folder-option"
+                      disabled={!enabled}
+                      onClick={() => submit('/klasör ' + path)}
+                    >
+                      {path}
+                      <ChevronRight />
+                    </button>
+                  ))}
                   {active(j) && (
                     <small>
                       {labels[j.status]} {j.due > Date.now() / 1000 ? time(j.due) : ''}

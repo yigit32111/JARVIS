@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { api } from './data'
-import { encode, wakePhrase } from './sound'
-import pcm from './pcm.js?raw'
+import { api, type Job } from './data'
+import { wakePhrase } from './sound'
+import { record } from './record'
+import { endPhrase } from './turn'
 export type Prefs = { lang: 'tr' | 'en'; voice: string; auto: boolean; cloud?: boolean }
 export function useVoice(
   p: Prefs,
   send: (text: string) => void,
   fail: (e: unknown) => void,
   enabled: boolean,
+  configured: boolean,
+  jobs: Job[],
 ) {
   const [mode, change] = useState('idle'),
     [wake, setWake] = useState(false)
@@ -16,10 +19,23 @@ export function useVoice(
   const generation = useRef(0),
     release = useRef<() => void>(() => {}),
     finish = useRef<() => void>(() => {})
+  const session = useRef('')
+  const input = useRef<MediaStream | null>(null)
+  const [conversation, setConversation] = useState(false)
+  const [waiting, waitFor] = useState<number>()
   const recognizer = useRef<any>(null)
   const Rec = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition
   function stop() {
+    input.current?.getTracks().forEach((track) => track.stop())
+    input.current = null
+    session.current = ''
+    setConversation(false)
+    waitFor(undefined)
+    reset()
+  }
+  function reset() {
     generation.current++
+    finish.current = () => {}
     release.current()
     release.current = () => {}
     window.speechSynthesis?.cancel()
@@ -40,13 +56,7 @@ export function useVoice(
       disableWake()
       return
     }
-    if (
-      !Rec ||
-      !confirm(
-        'Tarayıcı mikrofonu sürekli dinleyebilir ve sesi kendi tanıma servisine gönderebilir. “Hey Jarvis” sonrası komut OpenRouter’a iletilebilir. Açmak istiyor musun?',
-      )
-    )
-      return
+    if (!Rec || !enabled) return
     stop()
     const r = new Rec()
     r.lang = p.lang === 'tr' ? 'tr-TR' : 'en-US'
@@ -95,9 +105,17 @@ export function useVoice(
       void ctx.close()
     }
   }
-  async function speak(text: string, remote: boolean, opts: Prefs = p) {
+  function afterReply() {
+    if (!session.current || document.hidden) return stop()
+    reset()
+    change('loading')
+    const timer = window.setTimeout(() => void listen(), 350)
+    release.current = () => clearTimeout(timer)
+  }
+  async function speak(text: string, remote: boolean, opts: Prefs = p, inCall = false) {
     if (!enabled) return
-    stop()
+    if (inCall) reset()
+    else stop()
     const id = generation.current
     const content = text
       .replace(/[*_#`]+/g, ' ')
@@ -105,23 +123,17 @@ export function useVoice(
       .trim()
       .slice(0, 1200)
     if (!content) {
+      stop()
       fail(Error('Okunacak metin yok.'))
       return
     }
-    if (
-      remote &&
-      !confirm(
-        'Yanıtın ilk 1200 karakteri seslendirme için OpenRouter’a gönderilecek. Bir ücretli çağrıyı onaylıyor musun?',
-      )
-    )
-      return
     change('loading')
     try {
       const ctx = new AudioContext()
       release.current = () => void ctx.close()
       const unlock = ctx.resume()
       const blob: Blob = remote
-        ? await api('speech', { text: content, voice: opts.voice, approved: true })
+        ? await api('speech', { text: content, voice: opts.voice })
         : await api('speech/windows', { text: content, lang: opts.lang })
       if (id !== generation.current) return
       const decoded = await ctx.decodeAudioData(await blob.arrayBuffer())
@@ -142,14 +154,15 @@ export function useVoice(
         close()
       }
       src.onended = () => {
-        if (id === generation.current) stop()
+        if (id === generation.current) afterReply()
       }
       src.start()
       change('speaking')
     } catch (e) {
       if (id !== generation.current) return
-      stop()
+      reset()
       if (remote) {
+        stop()
         fail(
           Error(
             (e instanceof Error ? e.message : 'Ses oynatılamadı.') +
@@ -163,6 +176,7 @@ export function useVoice(
         ?.getVoices()
         .find((v) => v.localService && v.lang.toLowerCase().startsWith(opts.lang))
       if (!local) {
+        stop()
         fail(e)
         return
       }
@@ -171,7 +185,7 @@ export function useVoice(
       utter.lang = local.lang
       const token = generation.current
       utter.onend = () => {
-        if (token === generation.current) stop()
+        if (token === generation.current) afterReply()
       }
       utter.onerror = () => {
         if (token === generation.current) {
@@ -183,78 +197,60 @@ export function useVoice(
       window.speechSynthesis.speak(utter)
     }
   }
-  async function mic() {
-    if (mode === 'recording') {
-      finish.current()
+  async function listen() {
+    if (!enabled || !configured) {
+      stop()
+      fail(Error('Sesli giriş için OpenRouter anahtarını kaydet.'))
       return
     }
-    if (!enabled || mode === 'loading') return
     disableWake()
-    stop()
-    if (
-      !confirm(
-        'Mikrofon kaydı en fazla 30 saniye sürer. Durdurunca OpenRouter Whisper’a gönderilir ve bir ücretli çağrı kullanır. Başlatılsın mı?',
-      )
-    )
-      return
+    reset()
     const id = generation.current
+    const controller = new AbortController()
+    release.current = () => controller.abort()
     change('loading')
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const end = () => stream.getTracks().forEach((t) => t.stop())
-      if (id !== generation.current) {
-        end()
+      if (!input.current) {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        })
+        if (controller.signal.aborted) {
+          stream.getTracks().forEach((track) => track.stop())
+          return
+        }
+        input.current = stream
+      }
+      const audio = await record(
+        input.current,
+        controller.signal,
+        !!session.current,
+        meter,
+        (finishTurn) => {
+          finish.current = finishTurn
+          change('recording')
+        },
+      )
+      if (id !== generation.current) return
+      if (!audio) {
+        stop()
+        fail(Error('Ses algılanmadı. Mikrofon kapatıldı.'))
         return
       }
-      release.current = end
-      const ctx = new AudioContext({ sampleRate: 16000 })
-      await ctx.resume()
-      release.current = () => {
-        end()
-        void ctx.close()
-      }
-      const moduleUrl = URL.createObjectURL(new Blob([pcm], { type: 'text/javascript' }))
-      try {
-        await ctx.audioWorklet.addModule(moduleUrl)
-      } finally {
-        URL.revokeObjectURL(moduleUrl)
-      }
+      finish.current = () => {}
+      level.current = 0
+      samples.current.fill(0)
+      change('loading')
+      const out = await api('transcribe?lang=' + p.lang, audio)
       if (id !== generation.current) return
-      const src = ctx.createMediaStreamSource(stream),
-        rec = new AudioWorkletNode(ctx, 'pcm')
-      const close = meter(ctx, src),
-        chunks: Float32Array[] = []
-      src.connect(rec)
-      rec.connect(ctx.destination)
-      rec.port.onmessage = (e) => chunks.push(e.data)
-      const timer = setTimeout(() => finish.current(), 29000)
-      release.current = () => {
-        clearTimeout(timer)
-        rec.disconnect()
-        end()
-        close()
+      if (!session.current) {
+        stop()
+        send(out.text)
+        return
       }
-      finish.current = async () => {
-        release.current()
-        release.current = () => {}
-        finish.current = () => {}
-        level.current = 0
-        samples.current.fill(0)
-        change('loading')
-        try {
-          const out = await api('transcribe?lang=' + p.lang + '&approved=yes', encode(chunks))
-          if (id === generation.current) {
-            stop()
-            send(out.text)
-          }
-        } catch (e) {
-          if (id === generation.current) {
-            stop()
-            fail(e)
-          }
-        }
-      }
-      change('recording')
+      if (endPhrase(out.text)) return stop()
+      change('waiting')
+      const job = await api('jobs', { text: out.text, conversation: session.current })
+      if (id === generation.current) waitFor(job.id)
     } catch (e) {
       if (id === generation.current) {
         stop()
@@ -262,6 +258,38 @@ export function useVoice(
       }
     }
   }
+  function toggleConversation() {
+    if (session.current) return stop()
+    if (!enabled || !configured) return
+    session.current = crypto.randomUUID()
+    setConversation(true)
+    void listen()
+  }
+  function mic() {
+    if (mode === 'recording') return finish.current()
+    if (mode !== 'loading' && mode !== 'waiting') void listen()
+  }
+  const job = waiting === undefined ? undefined : jobs.find((item) => item.id === waiting)
+  useEffect(() => {
+    if (!session.current || !job || job.status === 'queued' || job.status === 'running') return
+    waitFor(undefined)
+    if (job.status !== 'done') {
+      stop()
+      if (job.status === 'approval') fail(Error('Görüşme durdu. İşlemi sohbetten kontrol et.'))
+      return
+    }
+    void speak(job.outputs.at(-1) ?? '', !!p.cloud, p, true)
+  }, [waiting, job?.status])
+  useEffect(() => {
+    const hidden = () => {
+      if (document.hidden) {
+        stop()
+        disableWake()
+      }
+    }
+    document.addEventListener('visibilitychange', hidden)
+    return () => document.removeEventListener('visibilitychange', hidden)
+  }, [])
   useEffect(() => {
     if (!enabled) {
       stop()
@@ -288,5 +316,18 @@ export function useVoice(
     },
     [],
   )
-  return { mode, level, samples, mic, stop, speak, toggleWake, wake, canWake: !!Rec, disableWake }
+  return {
+    mode,
+    level,
+    samples,
+    mic,
+    stop,
+    speak,
+    toggleWake,
+    wake,
+    canWake: !!Rec,
+    disableWake,
+    conversation,
+    toggleConversation,
+  }
 }

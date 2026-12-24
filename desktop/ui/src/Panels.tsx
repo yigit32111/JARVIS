@@ -83,12 +83,22 @@ type Props = Actions & {
 function Settings({ state, prefs, save, fail, close, preview, audioBusy, stopAudio }: Props) {
   const [key, setKey] = useState(''),
     [model, setModel] = useState(state.model),
+    [daily, setDaily] = useState(String(state.daily)),
     [p, set] = useState(prefs),
     [context, share] = useState(state.context)
   const [verified, report] = useState('')
+  // The dialog may be reopened before the next desktop state message arrives.
+  useEffect(() => setDaily(String(state.daily)), [state.daily])
+  useEffect(() => setModel(state.model), [state.model])
+  useEffect(() => share(state.context), [state.context])
   const submit = async (remove = false) => {
     try {
-      await api('settings', { key: remove ? '' : key.trim() || undefined, model, context })
+      await api('settings', {
+        key: remove ? '' : key.trim() || undefined,
+        model,
+        context,
+        daily: state.dailyLocked ? undefined : Number(daily),
+      })
       save(p)
       close()
     } catch (e) {
@@ -143,8 +153,27 @@ function Settings({ state, prefs, save, fail, close, preview, audioBusy, stopAud
         <input value={model} required onChange={(e) => setModel(e.target.value)} />
       </label>
       <p>
-        Serbest metin OpenRouter’a gider. Ücretli modeller her görevde onay ister. Bugün {state.paid} /{' '}
-        {state.daily} ücretli çağrı kullanıldı.
+        Sohbet, sesli giriş ve OpenRouter seslendirmesi ek onay olmadan çalışır. Ücretli çağrılar günlük
+        sınırdan düşer. Bugün {state.paid} / {state.daily} ücretli çağrı kullanıldı.
+      </p>
+      <label>
+        Günlük ücretli çağrı sınırı
+        <input
+          type="number"
+          min={0}
+          max={10000}
+          step={1}
+          required
+          value={daily}
+          disabled={state.dailyLocked}
+          onChange={(event) => setDaily(event.target.value)}
+        />
+      </label>
+      <p>
+        {state.dailyLocked
+          ? 'Sınırı JARVIS_PAID_CALLS belirliyor.'
+          : '0 girersen ücretli çağrılar kapanır.'}{' '}
+        Bir sesli tur Whisper, model ve ses kaynağına göre 1–3 ücretli çağrı kullanabilir.
       </p>
       <label className="check">
         <input type="checkbox" checked={context} onChange={(e) => share(e.target.checked)} />
@@ -187,7 +216,7 @@ function Settings({ state, prefs, save, fail, close, preview, audioBusy, stopAud
           onChange={(e) => set({ ...p, cloud: e.target.value === 'cloud' })}
         >
           <option value="browser">Cihaz sesi · ücretsiz</option>
-          <option value="cloud">OpenRouter · her yanıtta onayla</option>
+          <option value="cloud">OpenRouter · ücretli</option>
         </select>
       </label>
       {state.tools.includes('voice') && (
@@ -200,8 +229,9 @@ function Settings({ state, prefs, save, fail, close, preview, audioBusy, stopAud
         </button>
       )}
       <p>
-        Seslendir düğmesi ve otomatik okuma bu kaynağı kullanır. Windows cihaz sesi için API anahtarı
-        gerekmez. OpenRouter her kullanımda onay ister.
+        Sesli sohbette kısa bir duraklamadan sonra kayıt Whisper’a gider. Son üç sohbet turu o görüşmede
+        hatırlanır. Yanıt okununca mikrofon tekrar açılır. F4 görüşmeyi bitirir. Windows cihaz sesi
+        ücretsizdir. OpenRouter sesi seçersen yanıtın ilk 1200 karakteri buluta gönderilir.
       </p>
       <details>
         <summary>Açık araçlar</summary>
@@ -456,6 +486,9 @@ export function Panels(props: Props) {
               '/haber',
               '/github fastapi/fastapi',
               '/aç notepad',
+              'İndirilenleri aç',
+              'Masaüstündeki Projeler klasörünü aç',
+              '/klasör Belgeler',
               'Windows ayarlarını aç',
               'Ses ayarlarını aç',
               'Çöp kutusunu temizle',

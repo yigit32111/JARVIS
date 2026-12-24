@@ -477,6 +477,58 @@ small {
   color: #fff;
   border-color: #ff9a9a;
 }
+.voice-options {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.conversation {
+  flex-shrink: 0;
+  border-radius: 20px;
+  border: 1px solid #635722;
+  color: #ffdf57;
+  background: #231f0e;
+  font-weight: 550;
+  font-size: 13px;
+  padding: 9px 14px;
+}
+.conversation svg {
+  width: 16px;
+}
+.conversation[aria-pressed='true'] {
+  color: #ff999d;
+  background: #34171a;
+  border-color: #95434a;
+}
+.call-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+.folder-option {
+  width: 100%;
+  margin-top: 6px;
+  text-align: left;
+  font-size: 13px;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  color: var(--accent);
+}
+.folder-option svg {
+  flex-shrink: 0;
+}
+@media (max-width: 1180px) {
+  .voice-options .provider span,
+  .voice-options .provider svg:last-child {
+    display: none;
+  }
+  .voice-options .provider {
+    font-size: 0;
+    gap: 0;
+  }
+}
 .provider {
   font-size: 13px;
   gap: 8px;

@@ -10,6 +10,8 @@ export type Job = {
   plan: Step[]
   outputs: string[]
   pending?: Step
+  conversation?: string
+  folders?: string[]
   error: string
   inflight: boolean
 }
@@ -35,6 +37,7 @@ export type State = {
   context: boolean
   paid: number
   daily: number
+  dailyLocked: boolean
   healthy: boolean
   tools: string[]
 }

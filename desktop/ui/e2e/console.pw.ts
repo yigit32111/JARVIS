@@ -35,6 +35,17 @@ test('recycle bin requires explicit approval and can be rejected', async ({ page
   await page.getByText('Reddet').click()
   await expect(page.locator('.approve')).toHaveCount(0)
 })
+test('folder disambiguation asks which one, not for approval', async ({ page }) => {
+  await page.goto('/')
+  const input = page.getByLabel('Komut', { exact: true })
+  await input.fill('Projeler klasörünü aç')
+  await input.press('Enter')
+  const options = page.locator('.folder-option')
+  await expect(options).toHaveCount(2)
+  await options.last().click()
+  await expect(page.locator('.bubble').last()).toHaveText('Seçilen B')
+  await expect(page.locator('.approve')).toHaveCount(0)
+})
 test('conversation, approval and stop', async ({ page }) => {
   await page.goto('/')
   await page.getByText('Sistem durumunu göster').click()
@@ -45,11 +56,15 @@ test('conversation, approval and stop', async ({ page }) => {
   await page.getByText('Bir kez onayla').click()
   await expect(page.locator('.bubble').last()).toContainText('doğrulandı')
   await page.getByText('Acil durdur').click()
-  await expect(page.getByTitle('Gönder')).toBeDisabled()
+  await expect(page.getByTitle('Gönder', { exact: true })).toBeDisabled()
   await page.getByText('Kilidi aç').click()
   await page.getByTitle('Ayarlar').click()
   await expect(page.getByLabel('API anahtarı')).toBeVisible()
+  await page.getByLabel('Günlük ücretli çağrı sınırı').fill('0')
   await page.getByText('Kaydet', { exact: true }).click()
+  await page.getByTitle('Ayarlar').click()
+  await expect(page.getByLabel('Günlük ücretli çağrı sınırı')).toHaveValue('0')
+  await page.keyboard.press('Escape')
   await page.getByText('Hafıza', { exact: true }).click()
   await page.getByLabel('Bilgi').fill('test notu')
   await page.getByText('Kaydet', { exact: true }).click()
@@ -70,7 +85,10 @@ test.use({
   launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
 })
 test('Windows voice preview plays and completes without a paid request', async ({ page, calls }) => {
-  test.skip(process.env.JARVIS_TEST_WINDOWS_TTS !== '1', 'Requires a Turkish voice installed in Windows')
+  test.skip(
+    process.env.JARVIS_TEST_WINDOWS_TTS !== '1',
+    'Requires a Turkish voice installed in Windows',
+  )
   let cloud = false
   calls.set('speech', () => {
     cloud = true
@@ -101,7 +119,11 @@ test.describe('synthetic audio', () => {
     await page.getByLabel('Ses kaynağı').selectOption('cloud')
     await page.getByText('Kaydet', { exact: true }).click()
     await expect(page.locator('.provider')).toContainText('openrouter/free')
-    page.on('dialog', (d) => d.accept())
+    const dialogs: string[] = []
+    page.on('dialog', (d) => {
+      dialogs.push(d.message())
+      void d.dismiss()
+    })
     await page.locator('.mic').click()
     await expect(page.locator('.status')).toHaveText('Dinliyorum')
     await page.waitForTimeout(1600)
@@ -113,5 +135,64 @@ test.describe('synthetic audio', () => {
     await expect(page.locator('.status')).toHaveText('Konuşuyorum')
     await page.keyboard.press('F4')
     await expect(page.locator('.status')).toHaveText('Komut bekliyor')
+    expect(dialogs).toEqual([])
+  })
+  test('hands-free turn, spoken reply, resume and end by voice', async ({ page, calls }) => {
+    await page.addInitScript(() => {
+      const devices = navigator.mediaDevices
+      const get = devices.getUserMedia.bind(devices)
+      devices.getUserMedia = async (opts) => {
+        const stream = await get(opts)
+        ;((window as any).tracks ??= []).push(stream.getAudioTracks()[0])
+        return stream
+      }
+      const create = AudioContext.prototype.createMediaStreamSource
+      AudioContext.prototype.createMediaStreamSource = function (stream) {
+        setTimeout(() => {
+          stream.getAudioTracks()[0].enabled = false
+        }, 1250)
+        return create.call(this, stream)
+      }
+    })
+    let turns = 0,
+      replies = 0
+    const prompts: string[] = []
+    let wav: Buffer
+    calls.set('transcribe', (message) => {
+      wav = Buffer.from(message.data, 'base64')
+      return { data: { text: ++turns === 1 ? 'Saat kaç?' : 'Görüşmeyi bitir.' } }
+    })
+    calls.set('speech', (message) => {
+      replies++
+      expect(message.data.approved).toBeUndefined()
+      return { audio: wav.toString('base64'), mime: 'audio/wav' }
+    })
+    await page.goto('/')
+    page.on('dialog', (d) => {
+      prompts.push(d.message())
+      void d.dismiss()
+    })
+    await page.getByTitle('Ayarlar').click()
+    await page.getByLabel('API anahtarı').fill('sk-or-TESTEXAMPLEONLY12345')
+    await page.getByLabel('Ses kaynağı').selectOption('cloud')
+    await page.getByText('Kaydet', { exact: true }).click()
+    await expect(page.locator('.provider')).toContainText('openrouter/free')
+    await page.getByRole('button', { name: 'Sesli sohbet', exact: true }).click()
+    const status = page.locator('.status')
+    await expect(status).toHaveText('Dinliyorum')
+    await expect(status).toHaveText('Konuşuyorum', { timeout: 9000 })
+    await expect(status).toHaveText('Dinliyorum', { timeout: 6000 })
+    await expect(status).toHaveText('Komut bekliyor', { timeout: 6000 })
+    await expect(page.locator('.user')).toHaveCount(1)
+    expect([turns, replies]).toEqual([2, 1])
+    expect(
+      await page.evaluate(() => (window as any).tracks.map((t: MediaStreamTrack) => t.readyState)),
+    ).toEqual(['ended'])
+    expect(prompts).toEqual([])
+    await page.getByRole('button', { name: 'Sesli sohbet', exact: true }).click()
+    await expect(status).toHaveText('Dinliyorum')
+    await page.keyboard.press('F4')
+    await expect(status).toHaveText('Komut bekliyor')
+    expect(turns).toBe(2)
   })
 })
