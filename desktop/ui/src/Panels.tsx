@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { X, Trash2, PenLine, Check, ShieldCheck } from 'lucide-react'
 import { api, active, labels, time, type Job, type State } from './data'
+import { ScreenPreview } from './Inspect'
 import type { Prefs } from './voice'
 type Actions = { fail: (e: unknown) => void; close: () => void }
 const titles: Record<string, string> = {
@@ -30,7 +31,7 @@ export function JobActions({ j, fail }: { j: Job; fail: Actions['fail'] }) {
             {step.tool === 'recycle' ? 'Geri Dönüşüm Kutusu' : step.tool}
           </b>
           {step.model && <p>OpenRouter · {step.model} · Ücret uygulanabilir.</p>}
-          {step.tool === 'vision' && <p>Ana ekranın görüntüsü OpenRouter’a gönderilecek.</p>}
+          {step.tool === 'vision' && <ScreenPreview id={j.id} fail={fail} />}
           {step.tool === 'write' && <p>Mevcut dosya aynı isimdeyse üzerine yazılacak.</p>}
           {step.tool === 'recycle' && (
             <p>
@@ -42,7 +43,7 @@ export function JobActions({ j, fail }: { j: Job; fail: Actions['fail'] }) {
         </div>
       )}
       <div className="actions">
-        {step ? (
+        {step?.tool === 'vision' ? null : step ? (
           <button
             disabled={pending}
             className={step.tool === 'recycle' ? 'danger' : 'primary'}
@@ -173,13 +174,36 @@ function Settings({ state, prefs, save, fail, close, preview, audioBusy, stopAud
         {state.dailyLocked
           ? 'Sınırı JARVIS_PAID_CALLS belirliyor.'
           : '0 girersen ücretli çağrılar kapanır.'}{' '}
-        Bir sesli tur Whisper, model ve ses kaynağına göre 1–3 ücretli çağrı kullanabilir.
+        Bir sesli tur konuşma tanıma, model ve ses kaynağına göre 1–3 ücretli çağrı kullanabilir.
       </p>
       <label className="check">
         <input type="checkbox" checked={context} onChange={(e) => share(e.target.checked)} />
         Son üç sohbeti ve dört tercihi modelle paylaş
       </label>
       <h3>Sesli iletişim</h3>
+      <label>
+        Konuşma tanıma
+        <select
+          value={p.recognition || 'default'}
+          onChange={(e) => set({ ...p, recognition: e.target.value as Prefs['recognition'] })}
+        >
+          <option value="default">Varsayılan · OpenRouter</option>
+          <option value="accurate">GPT-4o Transcribe</option>
+          <option value="whisper">Whisper 1</option>
+        </select>
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={p.interrupt !== false}
+          onChange={(e) => set({ ...p, interrupt: e.target.checked })}
+        />
+        Konuşunca JARVIS’in sözünü kes
+      </label>
+      <p>
+        Yankı engelleme destekleniyorsa sesli yanıtta mikrofon konuşmanı algılar. Hoparlör yankı
+        yapıyorsa bu ayarı kapat.
+      </p>
       <div className="pair">
         <label>
           Konuşma dili
@@ -229,9 +253,9 @@ function Settings({ state, prefs, save, fail, close, preview, audioBusy, stopAud
         </button>
       )}
       <p>
-        Sesli sohbette kısa bir duraklamadan sonra kayıt Whisper’a gider. Son üç sohbet turu o görüşmede
-        hatırlanır. Yanıt okununca mikrofon tekrar açılır. F4 görüşmeyi bitirir. Windows cihaz sesi
-        ücretsizdir. OpenRouter sesi seçersen yanıtın ilk 1200 karakteri buluta gönderilir.
+        Sesli sohbette kısa bir duraklamadan sonra kayıt OpenRouter’a gider. Son üç sohbet turu o
+        görüşmede hatırlanır. Yanıt okununca mikrofon tekrar açılır. F4 görüşmeyi bitirir. Windows cihaz
+        sesi ücretsizdir. OpenRouter sesi seçersen yanıtın ilk 1200 karakteri buluta gönderilir.
       </p>
       <details>
         <summary>Açık araçlar</summary>
@@ -489,6 +513,9 @@ export function Panels(props: Props) {
               'İndirilenleri aç',
               'Masaüstündeki Projeler klasörünü aç',
               '/klasör Belgeler',
+              'Arka planda ne açık?',
+              'Hangi sekmeler açık?',
+              'Ekranı analiz et',
               'Windows ayarlarını aç',
               'Ses ayarlarını aç',
               'Çöp kutusunu temizle',

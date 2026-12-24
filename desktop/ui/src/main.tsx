@@ -32,8 +32,9 @@ import '@fontsource-variable/geist'
 import './style.css'
 import { Core } from './Core'
 import { Telemetry } from './Telemetry'
+import { InspectButtons, LocalWindows } from './Inspect'
 import { Panels, JobActions } from './Panels'
-import { active, api, labels, time, useLive } from './data'
+import { spoken, active, api, labels, time, useLive } from './data'
 import { useVoice, type Prefs } from './voice'
 
 gsap.registerPlugin(useGSAP)
@@ -118,7 +119,7 @@ function App() {
     const done = jobs.filter((j) => j.status === 'done')
     const fresh = done.find((j) => !j.conversation && !seen.current?.has(j.id))
     if (seen.current && fresh && prefs.auto && voice.mode === 'idle' && state.tools.includes('voice'))
-      void voice.speak(fresh.outputs.at(-1) ?? '', !!prefs.cloud && state.configured)
+      void voice.speak(spoken(fresh), !fresh.windows && !!prefs.cloud && state.configured)
     seen.current = new Set(done.map((j) => j.id))
   }, [signature])
   useEffect(() => {
@@ -271,7 +272,7 @@ function App() {
                 title={
                   voice.conversation
                     ? 'Görüşmeyi bitir (F4)'
-                    : 'OpenRouter Whisper · Sesli giriş ücretlidir. Sessizlikte otomatik gönderir.'
+                    : 'OpenRouter · Sesli giriş ücretlidir. Sessizlikte otomatik gönderir.'
                 }
                 onClick={() => (state?.configured ? voice.toggleConversation() : open('settings'))}
               >
@@ -292,6 +293,7 @@ function App() {
           </div>
           {voice.conversation && (
             <small className="call-note">
+              {mode === 'speaking' && prefs.interrupt !== false ? 'Araya girebilirsin · ' : ''}
               OpenRouter · {state?.paid}/{state?.daily} ücretli çağrı · F4 ile bitir
             </small>
           )}
@@ -311,6 +313,7 @@ function App() {
               <Trash2 />
             </button>
           </h2>
+          <InspectButtons tools={state?.tools ?? []} enabled={enabled} submit={submit} />
           <div className="messages" ref={chat} role="log">
             <div className="author">
               <img src="/mark.svg" alt="" />
@@ -343,6 +346,7 @@ function App() {
                       {out}
                     </div>
                   ))}
+                  {j.windows && <LocalWindows items={j.windows} />}
                   {j.error && <p className="danger">{j.error}</p>}
                   {j.folders?.map((path) => (
                     <button
@@ -364,12 +368,14 @@ function App() {
                   {j.status === 'done' && available && (
                     <button
                       disabled={!enabled}
-                      title={prefs.cloud ? 'OpenRouter ile seslendir' : 'Cihaz sesiyle oku'}
+                      title={
+                        !j.windows && prefs.cloud ? 'OpenRouter ile seslendir' : 'Cihaz sesiyle oku'
+                      }
                       className="read"
                       onClick={() =>
-                        prefs.cloud && !state?.configured
+                        !j.windows && prefs.cloud && !state?.configured
                           ? open('settings')
-                          : void voice.speak(j.outputs.at(-1)!, !!prefs.cloud)
+                          : void voice.speak(spoken(j), !j.windows && !!prefs.cloud)
                       }
                     >
                       <Volume2 />

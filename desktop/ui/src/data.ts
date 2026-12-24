@@ -11,9 +11,27 @@ export type Job = {
   outputs: string[]
   pending?: Step
   conversation?: string
+  windows?: {
+    background?: boolean
+    app: string
+    minimized: boolean
+    focused: boolean
+    tabs: string[]
+    partial: boolean
+  }[]
   folders?: string[]
   error: string
   inflight: boolean
+}
+export function spoken(job: Job) {
+  const summary = job.outputs.at(-1) ?? ''
+  if (!job.windows?.length) return summary
+  const visible = job.windows.filter((w) => !w.background)
+  const names = [...new Set(visible.map((w) => w.app))].slice(0, 6)
+  const tabs = visible.flatMap((w) => w.tabs).slice(0, 3)
+  return [summary, names.join(', '), tabs.length ? 'Sekmelerden bazıları ' + tabs.join(', ') : '']
+    .filter(Boolean)
+    .join('. ')
 }
 export type Metric = {
   cpu: number
@@ -53,7 +71,15 @@ export const labels: Record<string, string> = {
 export const active = (j: Job) => ['queued', 'running', 'approval', 'paused'].includes(j.status)
 export const time = (s: number) =>
   new Date(s * 1000).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
-type Reply = { id: string; data?: unknown; audio?: string; mime?: string; error?: string }
+type Reply = {
+  pcm?: string
+  rate?: number
+  id: string
+  data?: unknown
+  audio?: string
+  mime?: string
+  error?: string
+}
 type Desktop = {
   postMessage(message: unknown): void
   addEventListener(event: 'message', handler: (event: MessageEvent<Reply>) => void): void
@@ -69,7 +95,12 @@ async function encodeAudio(blob: Blob) {
     binary += String.fromCharCode(...bytes.subarray(i, i + 16384))
   return btoa(binary)
 }
-export async function api(path: string, data?: unknown, method?: string): Promise<any> {
+export async function api(
+  path: string,
+  data?: unknown,
+  method?: string,
+  chunk?: (base64: string, rate: number) => void,
+): Promise<any> {
   if (!desktop) throw Error('JARVIS masaüstü bağlantısı yok.')
   const id = crypto.randomUUID()
   const body = data instanceof Blob ? await encodeAudio(data) : data
@@ -82,6 +113,16 @@ export async function api(path: string, data?: unknown, method?: string): Promis
       path.startsWith('state') ? 12000 : 95000,
     )
     pending.set(id, (result) => {
+      if (result.pcm && result.rate && chunk) {
+        try {
+          chunk(result.pcm, result.rate)
+        } catch (e) {
+          pending.delete(id)
+          clearTimeout(timer)
+          reject(e)
+        }
+        return
+      }
       clearTimeout(timer)
       pending.delete(id)
       resolve(result)
@@ -92,6 +133,7 @@ export async function api(path: string, data?: unknown, method?: string): Promis
         path,
         method: method ?? (data === undefined ? 'GET' : 'POST'),
         data: body,
+        stream: !!chunk,
       })
     } catch (e) {
       clearTimeout(timer)

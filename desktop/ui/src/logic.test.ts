@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { encode, wakePhrase } from './sound'
 import { active, type Job } from './data'
 import { trace } from './Telemetry'
-import { Turn, endPhrase } from './turn'
+import { Interruption } from './interrupt'
+import { Turn, endPhrase, unclear } from './turn'
 describe('Voice', () => {
   it('ignores idle silence and isolated clicks', () => {
     const turn = new Turn()
@@ -22,8 +23,21 @@ describe('Voice', () => {
     }
     expect(turn.hasSpeech).toBe(true)
     expect(turn.trim(chunks).length).toBeLessThan(chunks.length)
-    for (let i = 0; i < 112; i++) expect(turn.push(quiet)).toBe(false)
+    for (let i = 0; i < 69; i++) expect(turn.push(quiet)).toBe(false)
     expect(turn.push(quiet)).toBe(true)
+  })
+  it('filters common phantom transcripts and allows natural phrases', () => {
+    expect(unclear('İyi seyirler.')).toBe(true)
+    expect(unclear('İyi seyirler ne demek?')).toBe(false)
+    expect(unclear('Merhaba.')).toBe(false)
+  })
+  it('requires sustained speech for an interruption and retains onset', () => {
+    const detector = new Interruption()
+    const loud = new Float32Array(128).fill(0.1)
+    expect(detector.push(loud)).toBeUndefined()
+    for (let i = 0; i < 60; i++) detector.push(new Float32Array(128))
+    for (let i = 0; i < 27; i++) expect(detector.push(loud)).toBeUndefined()
+    expect(detector.push(loud)?.length).toBe(56)
   })
   it('stops a call only on the explicit end phrase', () => {
     expect(endPhrase('Jarvis, sesli sohbeti bitir.')).toBe(true)

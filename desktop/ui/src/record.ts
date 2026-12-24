@@ -9,6 +9,7 @@ export async function record(
   handsFree: boolean,
   meter: Meter,
   ready: (finish: () => void) => void,
+  prefix: Float32Array[] = [],
 ) {
   const track = stream.getAudioTracks()[0]
   if (!track || track.readyState === 'ended') throw Error('Mikrofon bağlantısı kesildi.')
@@ -29,8 +30,9 @@ export async function record(
     track.enabled = true
     const src = ctx.createMediaStreamSource(stream)
     const rec = new AudioWorkletNode(ctx, 'pcm')
-    const chunks: Float32Array[] = []
+    const chunks = [...prefix]
     const turn = new Turn()
+    for (const frame of prefix) turn.push(frame)
     close = meter(ctx, src)
     src.connect(rec)
     rec.connect(ctx.destination)

@@ -28,7 +28,15 @@ export const test = base.extend<{ calls: Map<string, Handler> }>({
           '[(fixture/p/"Projeler").mkdir(parents=True,exist_ok=True) for p in ("A","B")]',
           'folders.roots=lambda: {"home":fixture}',
           'folders.open_directory=lambda path: "Seçilen " + path.parent.name',
-          'from unittest.mock import Mock',
+          'from unittest.mock import Mock, AsyncMock',
+          'from jarvis import desktop,overview',
+          'from jarvis.models import Router',
+          'import httpx',
+          'from contextlib import nullcontext',
+          'Router.connection=lambda self: nullcontext(httpx.AsyncClient(transport=httpx.MockTransport(lambda req: httpx.Response(200,content=bytes(48000),headers={"content-type":"audio/pcm;rate=24000"}))))',
+          'desktop.screenshot=AsyncMock(return_value="dGVzdA==")',
+          'Router.chat=AsyncMock(return_value="Kare analiz edildi")',
+          'overview.inspect=AsyncMock(return_value=("Bir pencere", [dict(app="Edge",tabs=["Örnek sekme"],minimized=True)]))',
           'windows.recycle = Mock(side_effect=AssertionError("Unexpected recycle action"))',
           'asyncio.run(serve(Settings(home=Path(os.environ["TEST_HOME"]),key="")))',
         ].join('; '),
@@ -53,6 +61,10 @@ export const test = base.extend<{ calls: Map<string, Handler> }>({
     lines.on('line', (line) => {
       if (line === 'JARVIS_READY') return
       const reply = JSON.parse(line)
+      if (reply.pcm) {
+        void page.evaluate((chunk) => (window as any).streamChunk(chunk), reply).catch(() => {})
+        return
+      }
       waiting.get(reply.id)?.(reply)
       waiting.delete(reply.id)
     })
@@ -66,6 +78,10 @@ export const test = base.extend<{ calls: Map<string, Handler> }>({
     })
     await page.addInitScript(() => {
       const bus = new EventTarget()
+      ;(window as any).streamChunk = (data: any) => {
+        ;(window as any).pcmCount = ((window as any).pcmCount ?? 0) + 1
+        bus.dispatchEvent(new MessageEvent('message', { data }))
+      }
       Object.defineProperty((window as any).chrome, 'webview', {
         value: {
           addEventListener: bus.addEventListener.bind(bus),

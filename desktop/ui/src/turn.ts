@@ -24,10 +24,10 @@ export class Turn {
       if (!this.voiced) this.floor = this.floor * 0.97 + rms * 0.03
     }
     if (!this.hasSpeech && this.total - this.last > 8000) this.voiced = 0
-    return this.hasSpeech && this.total - this.last >= 14400
+    return this.hasSpeech && this.total - this.last >= 8960
   }
   get hasSpeech() {
-    return this.voiced >= 2400
+    return this.voiced >= 3200
   }
   // Retain 350 ms before the onset. Long pauses before speaking stay local.
   trim(chunks: Float32Array[]) {
@@ -36,6 +36,19 @@ export class Turn {
     while (i < chunks.length && chunks[i].length <= offset) offset -= chunks[i++].length
     return chunks.slice(i)
   }
+}
+
+export function unclear(text: string) {
+  const value = text
+    .toLocaleLowerCase('tr')
+    .replace(/[.,!?]/g, '')
+    .trim()
+  return (
+    !value ||
+    /^(?:i̇?yi seyirler|altyaz[ıi](?: m k)?|izlediğiniz için teşekkürler|thanks for watching|abone olmayı unutmayın|müzik sesi|♪+)$/.test(
+      value,
+    )
+  )
 }
 
 export function endPhrase(text: string) {

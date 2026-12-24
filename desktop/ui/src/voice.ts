@@ -1,9 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, type Job } from './data'
+import { api, spoken, type Job } from './data'
 import { wakePhrase } from './sound'
 import { record } from './record'
-import { endPhrase } from './turn'
-export type Prefs = { lang: 'tr' | 'en'; voice: string; auto: boolean; cloud?: boolean }
+import { endPhrase, unclear } from './turn'
+import { PcmPlayer } from './stream'
+import { watchSpeech } from './interrupt'
+export type Prefs = {
+  lang: 'tr' | 'en'
+  voice: string
+  auto: boolean
+  cloud?: boolean
+  interrupt?: boolean
+  recognition?: 'default' | 'whisper' | 'accurate'
+}
 export function useVoice(
   p: Prefs,
   send: (text: string) => void,
@@ -20,6 +29,8 @@ export function useVoice(
     release = useRef<() => void>(() => {}),
     finish = useRef<() => void>(() => {})
   const session = useRef('')
+  const interrupt = useRef<() => void>(() => {})
+  const retries = useRef(0)
   const input = useRef<MediaStream | null>(null)
   const [conversation, setConversation] = useState(false)
   const [waiting, waitFor] = useState<number>()
@@ -29,12 +40,15 @@ export function useVoice(
     input.current?.getTracks().forEach((track) => track.stop())
     input.current = null
     session.current = ''
+    retries.current = 0
     setConversation(false)
     waitFor(undefined)
     reset()
   }
   function reset() {
     generation.current++
+    interrupt.current()
+    interrupt.current = () => {}
     finish.current = () => {}
     release.current()
     release.current = () => {}
@@ -109,7 +123,7 @@ export function useVoice(
     if (!session.current || document.hidden) return stop()
     reset()
     change('loading')
-    const timer = window.setTimeout(() => void listen(), 350)
+    const timer = window.setTimeout(() => void listen(), 75)
     release.current = () => clearTimeout(timer)
   }
   async function speak(text: string, remote: boolean, opts: Prefs = p, inCall = false) {
@@ -117,6 +131,14 @@ export function useVoice(
     if (inCall) reset()
     else stop()
     const id = generation.current
+    const speaking = () => {
+      change('speaking')
+      if (inCall && p.interrupt !== false && input.current) {
+        interrupt.current = watchSpeech(input.current, (frames) => {
+          if (id === generation.current) void listen(frames)
+        })
+      }
+    }
     const content = text
       .replace(/[*_#`]+/g, ' ')
       .replace(/\s+/g, ' ')
@@ -132,10 +154,34 @@ export function useVoice(
       const ctx = new AudioContext()
       release.current = () => void ctx.close()
       const unlock = ctx.resume()
-      const blob: Blob = remote
-        ? await api('speech', { text: content, voice: opts.voice })
+      let detach: (() => void) | undefined
+      const player = new PcmPlayer(
+        ctx,
+        (node) => {
+          detach = meter(ctx, node)
+          speaking()
+        },
+        () => {
+          if (id === generation.current) afterReply()
+        },
+      )
+      release.current = () => {
+        player.stop()
+        if (detach) detach()
+        else void ctx.close()
+      }
+      const blob = remote
+        ? await api('speech', { text: content, voice: opts.voice }, 'POST', (chunk, rate) => {
+            if (id === generation.current) player.push(chunk, rate)
+          })
         : await api('speech/windows', { text: content, lang: opts.lang })
       if (id !== generation.current) return
+      if (blob.streamed) {
+        await unlock
+        if (id === generation.current) player.end()
+        return
+      }
+      player.stop()
       const decoded = await ctx.decodeAudioData(await blob.arrayBuffer())
       if (id !== generation.current) return
       await Promise.race([
@@ -157,7 +203,7 @@ export function useVoice(
         if (id === generation.current) afterReply()
       }
       src.start()
-      change('speaking')
+      speaking()
     } catch (e) {
       if (id !== generation.current) return
       reset()
@@ -193,11 +239,11 @@ export function useVoice(
           fail(e)
         }
       }
-      change('speaking')
+      speaking()
       window.speechSynthesis.speak(utter)
     }
   }
-  async function listen() {
+  async function listen(prefix: Float32Array[] = []) {
     if (!enabled || !configured) {
       stop()
       fail(Error('Sesli giriş için OpenRouter anahtarını kaydet.'))
@@ -229,6 +275,7 @@ export function useVoice(
           finish.current = finishTurn
           change('recording')
         },
+        prefix,
       )
       if (id !== generation.current) return
       if (!audio) {
@@ -240,8 +287,17 @@ export function useVoice(
       level.current = 0
       samples.current.fill(0)
       change('loading')
-      const out = await api('transcribe?lang=' + p.lang, audio)
+      const out = await api(
+        'transcribe?lang=' + p.lang + '&engine=' + (p.recognition || 'default'),
+        audio,
+      )
       if (id !== generation.current) return
+      if (unclear(out.text)) {
+        fail(Error('Sesi net anlayamadım. Tekrar söyler misin?'))
+        if (session.current && retries.current++ < 1) return afterReply()
+        return stop()
+      }
+      retries.current = 0
       if (!session.current) {
         stop()
         send(out.text)
@@ -278,7 +334,7 @@ export function useVoice(
       if (job.status === 'approval') fail(Error('Görüşme durdu. İşlemi sohbetten kontrol et.'))
       return
     }
-    void speak(job.outputs.at(-1) ?? '', !!p.cloud, p, true)
+    void speak(spoken(job), !job.windows && !!p.cloud, p, true)
   }, [waiting, job?.status])
   useEffect(() => {
     const hidden = () => {
