@@ -1,12 +1,12 @@
 # JARVIS · Windows
 
-[Windows x64 Setup indir](https://github.com/yigit32111/JARVIS/releases/download/v0.5.0/JARVIS-Setup-0.5.0-x64.exe) · [Kurulum ve güncelleme](docs/MASAUSTU.md) · [Sürüm notları](docs/DURUM.md)
+[Windows x64 Setup indir](https://github.com/yigit32111/JARVIS/releases/download/v0.5.1/JARVIS-Setup-0.5.1-x64.exe) · [Kurulum ve güncelleme](docs/MASAUSTU.md) · [Sürüm notları](docs/DURUM.md)
 
 JARVIS Türkçe ve İngilizce çalışan bir Windows masaüstü asistanıdır. Görev planlar, sistem ölçümlerini gösterir, hafızayı yönetir ve izinli araçları çalıştırır. Arayüz ve Python çekirdeği kurulum paketine dahildir. Uygulama kendi penceresinde açılır ve ağ portu dinlemez.
 
 ## İlk açılış
 
-1. Setup dosyasını çalıştır. Başlat menüsünden **JARVIS**’i aç.
+1. Setup dosyasını çalıştır. Başlat menüsünden **JARVIS**’i aç. Küçülttükten sonra görev çubuğundan veya aynı kısayoldan geri dönebilirsin.
 2. **Ayarlar → Ses kaynağı → Cihaz sesi → Sesi dene** ile Türkçe okumayı kontrol et.
 3. Bulut sohbeti, konuşma tanıma veya OpenRouter seslendirmesi için [OpenRouter anahtarını](https://openrouter.ai/settings/keys) Ayarlar’dan kaydet. Anahtarı sohbete yazma.
 

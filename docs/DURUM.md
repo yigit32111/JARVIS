@@ -1,12 +1,18 @@
-# JARVIS 0.5.0 · Windows x64 ön sürümü
+# JARVIS 0.5.1 · Windows x64 ön sürümü
 
-Sekmeler ve arka plan işlemleri yerel olarak listeleniyor. Görsel analiz için kullanıcı önizlemeyi seçip onaylıyor. Konuşma tanıma, akış halinde PCM oynatma ve söz kesme yenilendi.
+Küçültülen pencere artık görev çubuğunda kalır. Bildirim simgesine bir kez tıklamak veya kısayolu yeniden çalıştırmak aynı pencereyi geri getirir. Pencere büyütülmüşse bu durum korunur.
 
-## Test sonuçları
+## 0.5.1 test sonuçları
+
+- 0.5.0 sürümü kapalıyken aynı dizine 0.5.1 kuruldu. Kurulan dosyanın SHA-256 değeri paketteki çalıştırılabilir dosyayla eşleşti. Başka bir bilgisayarda kurulum sınanmadı. Paket imzasızdır.
+- Paketleme dizininde ve güncellenmiş uygulamada ayrı profillerle Windows testleri geçti. Her çalışmada normal ve büyütülmüş durumda küçültme, görev çubuğu görünürlüğü, bildirim simgesinin geri yükleme işlevi ve kısayolun ikinci işlem üzerinden aynı pencereye dönmesi sınandı. WebView2 ardından sistem komutuna yanıt verdi.
+- TypeScript ve paket derlemesi, 106 Python testi ve dokuz Vitest testi geçti. İsteğe bağlı Docker testi atlandı.
+
+## 0.5.0 test sonuçları
 
 - Python tarafında 106 test ve Ruff denetimi geçti. Docker Desktop çalışmadığı için isteğe bağlı konteyner testi atlandı. Starlette test istemcisinin httpx kullanımı için bir uyarı var.
 - TypeScript ve üretim derlemesi, dokuz Vitest testi ve dokuz Edge senaryosu geçti. Sekme kartları, önizleme, sesli görüşme, otomatik duraklama, F4, Windows sesi ve IPC üzerinden 12 parçalı PCM akışı kontrol edildi.
-- Kurulum için hazırlanan gerçek JARVIS.exe ayrı test profilinde WebView2 arayüzünü açıp sistem komutuyla CPU verisi aldı. Mevcut kurulumun üzerine yükleme ve başka bilgisayarda kurulum sınanmadı. Paket imzasızdır.
+- Kurulum için hazırlanan gerçek JARVIS.exe ayrı test profilinde WebView2 arayüzünü açıp sistem komutuyla CPU verisi aldı. Bu sürümde yükseltme testi yapılmadı.
 - Paketin gerçek Windows okuyucusu 7 uygulama, 8 pencere, 2 sekme ve 23 arka plan işlem grubu tespit etti. İçerik kaydedilmedi. Ekran önizlemesi ve onay denetimi sahte verilerle sınandı.
 - Daha önce onaylı tek OpenRouter Charon çağrısıyla 24 kHz WAV elde edildi. Bu sürümde ücretli çağrı tekrarlanmadı. Konuşma tanıma ve bulut sesi arayüz testlerinde sağlayıcı yanıtları taklit edildi.
 
